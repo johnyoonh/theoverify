@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "check:data": "node src/cli.mjs check",
+    "check:data": "node src/cli.mjs check && node src/check-sources.mjs",
     "test": "node --test",
     "check": "npm run check:data && npm test",
     "claims": "node src/cli.mjs claims",

@@ -37,3 +37,7 @@ Assessment output retains source version, article locator, draft/review state an
 The initial ontology and datasets are produced independently from TheoCompass and other theological quizzes; their scoring matrices, question banks and proprietary theological classifications are not incorporated. `jev-ground` is a possible future provider-independent evidence-verification integration—not an authoritative source of doctrine.
 
 Private project, no open-source license selected. This scaffold does not grant third-party redistribution rights.
+
+## Source provenance and acquisition
+
+See [Source Policy](docs/SOURCE_POLICY.md). The metadata-only [source manifest](data/sources/manifest.json) catalogues 15 official or prospective sources with licensing and edition warnings. All 14 BF&M draft propositions now cite the exact canonical source ID. No third-party texts or benchmark rows are imported by this initialization.

@@ -9,3 +9,5 @@
 7. Do not commit sensitive personal beliefs, reviewer correspondence, API keys, recordings or unpublished employer material. Evaluation examples are synthetic or consented.
 8. Keep distinct source registry versions and model/rubric/checkpoint fingerprints; eventually evaluate Jev and local Laya as interchangeable providers.
 9. Execute `npm run check` before review. Never auto-merge, deploy or claim the system has been peer-reviewed.
+
+10. Treat data/sources/manifest.json as metadata-only; no full-text acquisition or third-party dataset incorporation without separate edition, checksum, file-level license and contamination review.

@@ -1,0 +1,229 @@
+{
+  "schema_version": "1.0.0",
+  "updated_on": "2026-10-13",
+  "policy": "source_first_metadata_only",
+  "notes": "Links and metadata do not authorize full-text ingestion or scholarly review; no downloaded third-party datasets are included.",
+  "sources": [
+    {
+      "id": "sbc-bfm-2000-2023",
+      "title": "Baptist Faith and Message 2000 (Article VI amended June 14, 2023)",
+      "url": "https://bfm.sbc.net/bfm2000/",
+      "kind": "canonical_confession",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "unverified",
+        "code_license": "not_applicable",
+        "redistribution": "not_cleared"
+      },
+      "edition_id": "bfm2000-articleVI-2023",
+      "authority": "Southern Baptist Convention",
+      "claim_reference": true,
+      "details": "Current official BF&M; do not infer current Article VI wording belonged to the unamended 2000 edition."
+    },
+    {
+      "id": "sbc-bfm-comparison",
+      "title": "Official comparison of BF&M 1925, 1963, 2000",
+      "url": "https://bfm.sbc.net/comparison-chart/",
+      "kind": "historical_reference",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "unverified",
+        "code_license": "not_applicable",
+        "redistribution": "not_cleared"
+      },
+      "details": "Compare article titles and meanings by edition; the current comparison page is not a proof that 2023 wording applied historically."
+    },
+    {
+      "id": "sbc-constitution",
+      "title": "SBC Constitution",
+      "url": "https://www.sbc.net/about/what-we-do/legal-documentation/constitution/",
+      "kind": "institutional_reference",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "unverified",
+        "code_license": "not_applicable",
+        "redistribution": "not_cleared"
+      },
+      "details": "Church cooperation and convention governance are NOT individual confessional alignment or membership."
+    },
+    {
+      "id": "sbts-abstract-of-principles",
+      "title": "Abstract of Principles (historical Baptist confession)",
+      "url": "https://www.sbts.edu/abstract-of-principles/",
+      "kind": "historical_reference",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "unverified",
+        "code_license": "not_applicable",
+        "redistribution": "not_cleared"
+      },
+      "details": "Use publisher/institutional edition for provenance. Confirm exact version and reproduction rights before copying."
+    },
+    {
+      "id": "nonlinearfruit-creeds-json",
+      "title": "Creeds.json: machine-readable historical creeds",
+      "url": "https://github.com/NonlinearFruit/Creeds.json",
+      "kind": "corpus_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "per_item_review; historical texts generally Unlicense with stated modern exclusions",
+        "code_license": "not_established",
+        "redistribution": "per_item_review"
+      },
+      "git_commit_sha": "2ae21a4c5387ecc91f474c9d3d67c826d2a6b9d5",
+      "details": "Do not copy Chicago Statement or any specifically excluded modern text; check each text and translation."
+    },
+    {
+      "id": "stanford-contract-nli",
+      "title": "ContractNLI authoritative-document NLI dataset",
+      "url": "https://github.com/stanfordnlp/contract-nli",
+      "kind": "benchmark_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "CC-BY-4.0",
+        "code_license": "separately_verify",
+        "redistribution": "license_review_required"
+      },
+      "git_commit_sha": "eced6528dd3c1d14d73f9a87df8f7bdbc03126f9",
+      "details": "Label mapping: entailment / contradiction / not-mentioned. Laya Evidence may have trained on it: never call overlap a blind evaluation."
+    },
+    {
+      "id": "allenai-scifact",
+      "title": "SciFact evidence attribution benchmark",
+      "url": "https://github.com/allenai/scifact",
+      "kind": "benchmark_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "per_component_review",
+        "code_license": "separately_verify",
+        "redistribution": "per_item_review"
+      },
+      "git_commit_sha": "68b98a56d93e0f9da0d2aab4e6c3294699a0f72e",
+      "details": "Claims, annotations, abstracts have different provenance; check licenses at component level."
+    },
+    {
+      "id": "talschuster-vitaminc",
+      "title": "VitaminC revision-sensitive fact verification",
+      "url": "https://github.com/TalSchuster/VitaminC",
+      "kind": "benchmark_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "per_dataset_review",
+        "code_license": "MIT (repository metadata)",
+        "redistribution": "per_item_review"
+      },
+      "git_commit_sha": "eb532922b88b199df68ed26afeb58dca5501b52f",
+      "details": "Do not treat code's MIT license as automatically licensing revision datasets or Wikipedia-derived text."
+    },
+    {
+      "id": "fideai-fmg-bench",
+      "title": "FMG-Bench theological triage benchmark",
+      "url": "https://github.com/FideAI/fmg-bench",
+      "kind": "benchmark_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "CC-BY-4.0 (repository LICENSE)",
+        "code_license": "Apache-2.0 (specified code paths)",
+        "redistribution": "license_review_required"
+      },
+      "git_commit_sha": "4843d1c6324bdca1bfc01d506927937591b7aa3e",
+      "details": "Triage/perspective stress tests, not independent SBC gold labels."
+    },
+    {
+      "id": "thebytebar-cttaf",
+      "title": "Christian Theological Triage Alignment Framework",
+      "url": "https://github.com/thebytebar/cttaf-benchmark",
+      "kind": "benchmark_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "CC-BY-SA-4.0 (publisher claim; reconfirm against file)",
+        "code_license": "separately_verify",
+        "redistribution": "license_review_required"
+      },
+      "git_commit_sha": "6be8d52056d06e0dd8bc1ff97d6cd72c11c0d219",
+      "details": "Pinned public CSV has 732 questions, not a verified 900-example release. AI-judge output not theological gold."
+    },
+    {
+      "id": "aajaces-cadre",
+      "title": "CADRE Catholic-alignment evaluation project",
+      "url": "https://github.com/aajaces/cadre",
+      "kind": "benchmark_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "undecided per README",
+        "code_license": "Apache-2.0 in repository",
+        "redistribution": "not_cleared"
+      },
+      "git_commit_sha": "828eb7af047e1a003d00d2832a81ece2d7691344",
+      "details": "Do not import benchmark questions unless dataset terms are clarified."
+    },
+    {
+      "id": "openchristiandata",
+      "title": "Open Christian Data",
+      "url": "https://huggingface.co/datasets/OpenChristianDataOrg/open-christian-data",
+      "kind": "corpus_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "dataset advertised CC0; embedded source rights need item review",
+        "code_license": "associated schema/code CC-BY-NC",
+        "redistribution": "per_item_review"
+      },
+      "details": "Do not assume one dataset-level CC0 notice overrides underlying copyright or edition/translation rights."
+    },
+    {
+      "id": "laya-evidence-v1",
+      "title": "Laya Evidence model",
+      "url": "https://huggingface.co/subhamoybasu/laya-evidence-v1",
+      "kind": "model_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "unverified",
+        "code_license": "not_applicable",
+        "redistribution": "not_cleared"
+      },
+      "details": "Document NLI; warn about ContractNLI hypothesis overlap and domain shift; not a theological gold source."
+    },
+    {
+      "id": "laya-ko",
+      "title": "Korean Laya model",
+      "url": "https://huggingface.co/2nugu/laya-ko",
+      "kind": "model_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "unverified",
+        "code_license": "not_applicable",
+        "redistribution": "not_cleared"
+      },
+      "details": "Report English/Korean metrics separately, check right truncation and task calibration."
+    },
+    {
+      "id": "youversion-usfm-references",
+      "title": "USFM Bible reference parsing library",
+      "url": "https://github.com/youversion/usfm-references",
+      "kind": "tool_candidate",
+      "verified_on": "2026-10-13",
+      "acquisition": "metadata_only",
+      "rights": {
+        "content_license": "not_applicable",
+        "code_license": "MIT",
+        "redistribution": "license_review_required"
+      },
+      "git_commit_sha": "337a2d87d68eb2d572f98050490797b2a763d86a",
+      "details": "Reference normalization is not biblical interpretation. Bible text/translation permissions remain separate."
+    }
+  ]
+}

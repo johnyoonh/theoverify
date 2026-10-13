@@ -1,1 +1,39 @@
-# theoverify
+# TheoVerify
+
+**Source-first theological research and confessional alignment.**
+
+Version 0.1 is an independent, research-only prototype based on the **Baptist Faith and Message 2000**, including the **June 14, 2023 amendment to Article VI**. It intentionally starts with one confession, not hundreds of denominational categories.
+
+**Status: pre-alpha and not scholarly reviewed.** The initial 14 propositions (nine of 18 BF&M articles) are short original paraphrases marked draft. A deterministic CLI evaluates only explicit `affirm`, `deny`, `unsure`, or `skip` answers. Nothing in this release determines Southern Baptist membership, the truth of a tradition, orthodoxy, spiritual maturity, or a denomination-match percentage. It does not call AI models.
+
+## Run
+
+Node.js 22+; no runtime dependencies.
+
+    npm ci
+    npm run check
+    npm run claims
+    npm run assess -- fixtures/example-answers.json
+
+Assessment output retains source version, article locator, draft/review state and four possible per-claim outcomes: aligned, conflicts, uncertain, not_assessed. Empty or missing answers never become agreement.
+
+## Sources
+
+- [Official Baptist Faith and Message 2000](https://bfm.sbc.net/bfm2000/) — canonical document, with Article VI amended June 14, 2023.
+- [SBC Constitution](https://www.sbc.net/about/what-we-do/legal-documentation/constitution/) — contextual reference for **cooperating churches**, not a test of individual membership.
+
+## Architecture
+
+- data/bfm2000/claims.json — versioned doctrinal propositions with source location, amendment, review state.
+- src/ — deterministic registry validation and explicit-answer assessment.
+- test/ — local, dependency-free regression tests.
+- docs/METHODOLOGY.md — epistemic boundaries and criteria.
+- docs/REVIEW_PROTOCOL.md — independent human source review and adjudication.
+- docs/ROADMAP.md — staged research and Jev/Laya evaluation roadmap.
+- AGENTS.md — coding and research safety requirements.
+
+## Independent development
+
+The initial ontology and datasets are produced independently from TheoCompass and other theological quizzes; their scoring matrices, question banks and proprietary theological classifications are not incorporated. `jev-ground` is a possible future provider-independent evidence-verification integration—not an authoritative source of doctrine.
+
+Private project, no open-source license selected. This scaffold does not grant third-party redistribution rights.

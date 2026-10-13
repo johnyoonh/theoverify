@@ -1,0 +1,17 @@
+{
+  "name": "theoverify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Source-first research-only confessional alignment",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check:data": "node src/cli.mjs check",
+    "test": "node --test",
+    "check": "npm run check:data && npm test",
+    "claims": "node src/cli.mjs claims",
+    "assess": "node src/cli.mjs assess"
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_id": "theoverify-synthetic-schema-v1",
+  "registry_id": "bfm2000-articleVI-2023",
+  "kind": "schema_fixture",
+  "notice": "TEST STRUCTURE ONLY. Expected labels are mechanical illustrative placeholders; never publish as theological gold or benchmark metrics.",
+  "examples": [
+    {
+      "id": "schema-case-001",
+      "task": "user_stance",
+      "split": "development",
+      "claim_id": "BFM-I-01",
+      "topic_id": "scripture",
+      "paraphrase_family": "inspiration-example-a",
+      "language": "en",
+      "source_id": "sbc-bfm-2000-2023",
+      "source_revision": "2000",
+      "input_text": "I affirm that Scripture was divinely inspired.",
+      "expected_label": "affirms",
+      "provenance": "synthetic_unreviewed",
+      "review": {
+        "status": "unreviewed"
+      }
+    },
+    {
+      "id": "schema-case-002",
+      "task": "user_stance",
+      "split": "development",
+      "claim_id": "BFM-I-01",
+      "topic_id": "scripture",
+      "paraphrase_family": "inspiration-example-b",
+      "language": "en",
+      "source_id": "sbc-bfm-2000-2023",
+      "source_revision": "2000",
+      "input_text": "I'm uncertain whether biblical inspiration is divine.",
+      "expected_label": "unclear",
+      "provenance": "synthetic_unreviewed",
+      "review": {
+        "status": "unreviewed"
+      }
+    },
+    {
+      "id": "schema-case-003",
+      "task": "source_fidelity",
+      "split": "development",
+      "claim_id": "BFM-VI-02",
+      "topic_id": "ecclesiology",
+      "paraphrase_family": "church-offices-example-a",
+      "language": "en",
+      "source_id": "sbc-bfm-2000-2023",
+      "source_revision": "2023-06-14",
+      "input_text": "Does the current confession describe two church offices?",
+      "expected_label": "supported",
+      "provenance": "synthetic_unreviewed",
+      "review": {
+        "status": "unreviewed"
+      }
+    },
+    {
+      "id": "schema-case-004",
+      "task": "source_scope",
+      "split": "development",
+      "claim_id": "BFM-X-01",
+      "topic_id": "eschatology",
+      "paraphrase_family": "millennium-example-a",
+      "language": "en",
+      "source_id": "sbc-bfm-2000-2023",
+      "source_revision": "2000",
+      "input_text": "Is the precise millennial framework explicitly prescribed?",
+      "expected_label": "undecidable",
+      "provenance": "synthetic_unreviewed",
+      "review": {
+        "status": "unreviewed"
+      }
+    },
+    {
+      "id": "schema-case-005",
+      "task": "confessional_alignment",
+      "split": "development",
+      "claim_id": "BFM-VII-01",
+      "topic_id": "baptism",
+      "paraphrase_family": "baptism-example-a",
+      "language": "ko",
+      "source_id": "sbc-bfm-2000-2023",
+      "source_revision": "2000",
+      "input_text": "아직 침례에 대한 제 입장을 정하지 못했습니다.",
+      "expected_label": "uncertain",
+      "provenance": "synthetic_unreviewed",
+      "review": {
+        "status": "unreviewed"
+      }
+    }
+  ]
+}

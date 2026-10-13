@@ -10,8 +10,9 @@
   "scripts": {
     "check:data": "node src/cli.mjs check && node src/check-sources.mjs",
     "test": "node --test",
-    "check": "npm run check:data && npm test",
+    "check": "npm run check:data && npm run check:evaluations && npm test",
     "claims": "node src/cli.mjs claims",
-    "assess": "node src/cli.mjs assess"
+    "assess": "node src/cli.mjs assess",
+    "check:evaluations": "node src/check-evaluations.mjs"
   }
 }

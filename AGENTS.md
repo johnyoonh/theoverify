@@ -11,3 +11,5 @@
 9. Execute `npm run check` before review. Never auto-merge, deploy or claim the system has been peer-reviewed.
 
 10. Treat data/sources/manifest.json as metadata-only; no full-text acquisition or third-party dataset incorporation without separate edition, checksum, file-level license and contamination review.
+
+11. All evaluation examples must use task-specific labels and leak-resistant partitions. Synthetic fixtures are **not gold** and must never be scored or cited as model accuracy; `not_specified` requires a complete and human-reviewed edition-level scope analysis.

@@ -41,3 +41,7 @@ Private project, no open-source license selected. This scaffold does not grant t
 ## Source provenance and acquisition
 
 See [Source Policy](docs/SOURCE_POLICY.md). The metadata-only [source manifest](data/sources/manifest.json) catalogues 15 official or prospective sources with licensing and edition warnings. All 14 BF&M draft propositions now cite the exact canonical source ID. No third-party texts or benchmark rows are imported by this initialization.
+
+## Evaluation schema (non-gold)
+
+The [four-task evaluation protocol](docs/EVALUATION_PROTOCOL.md) specifies source fidelity, source scope, user stance and confessional alignment as separate label spaces. `fixtures/evaluation-schema-only.json` is explicitly **synthetic, unreviewed, and not a benchmark**. Validation prevents paraphrase-family leakage, unseen-topic contamination and unreviewed `not_specified` claims. Run `npm run check:evaluations` to inspect its structure.

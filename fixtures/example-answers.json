@@ -1,0 +1,25 @@
+{
+  "registry_id": "bfm2000-articleVI-2023",
+  "answers": [
+    {
+      "claim_id": "BFM-I-01",
+      "stance": "affirm"
+    },
+    {
+      "claim_id": "BFM-II-01",
+      "stance": "affirm"
+    },
+    {
+      "claim_id": "BFM-VI-01",
+      "stance": "unsure"
+    },
+    {
+      "claim_id": "BFM-VII-01",
+      "stance": "deny"
+    },
+    {
+      "claim_id": "BFM-X-01",
+      "stance": "skip"
+    }
+  ]
+}

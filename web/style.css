@@ -1,0 +1,26 @@
+:root { color-scheme: light dark; font: 16px/1.6 system-ui, -apple-system, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: Canvas; color: CanvasText; }
+main { width: min(100% - 2.25rem, 800px); margin: 2.5rem auto; }
+h1 { font-size: clamp(1.8rem, 3vw, 2.4rem); line-height: 1.15; }
+h2 { font-size: 1.25rem; }
+.eyebrow { text-transform: uppercase; letter-spacing: .09em; font-size: .8rem; opacity: .72; font-weight: 650; }
+.lead { font-size: 1.08rem; max-width: 65ch; }
+section { border: 1px solid color-mix(in srgb, CanvasText 20%, Canvas); border-radius: 14px; padding: 1.35rem; margin: 1.5rem 0; }
+label { display: block; font-weight: 650; margin: .9rem 0 .3rem; }
+select, textarea, button { font: inherit; }
+select, textarea { width: 100%; padding: .7rem; border: 1px solid color-mix(in srgb, CanvasText 40%, Canvas); border-radius: 8px; background: Canvas; color: CanvasText; }
+textarea { resize: vertical; min-height: 220px; }
+button { padding: .64rem 1.15rem; background: #245bb4; color: white; border: 1px solid transparent; border-radius: 8px; font-weight: 650; cursor: pointer; }
+button.secondary { background: transparent; border-color: currentColor; color: CanvasText; }
+button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #ffbb39; outline-offset: 2px; }
+.actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .9rem; }
+.privacy, footer, .segment-note { opacity: .76; font-size: .88rem; }
+.notice { font-weight: 650; }
+.segments { padding-left: 1.5rem; }
+.segments li { padding: .7rem 0; border-bottom: 1px solid color-mix(in srgb, CanvasText 16%, Canvas); }
+blockquote { border-left: 3px solid color-mix(in srgb, CanvasText 35%, Canvas); padding-left: .75rem; margin: .4rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.segment-meta { font-size: .82rem; font-weight: 650; opacity: .75; margin-bottom: 0; }
+.segment-note { margin-top: 0; }
+.error { color: #b00020; font-weight: 650; }
+@media (prefers-color-scheme: dark) { button { background: #86aafa; color: #07192e; } .error { color: #ff9090; } }

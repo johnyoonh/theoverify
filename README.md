@@ -45,3 +45,20 @@ See [Source Policy](docs/SOURCE_POLICY.md). The metadata-only [source manifest](
 ## Evaluation schema (non-gold)
 
 The [four-task evaluation protocol](docs/EVALUATION_PROTOCOL.md) specifies source fidelity, source scope, user stance and confessional alignment as separate label spaces. `fixtures/evaluation-schema-only.json` is explicitly **synthetic, unreviewed, and not a benchmark**. Validation prevents paraphrase-family leakage, unseen-topic contamination and unreviewed `not_specified` claims. Run `npm run check:evaluations` to inspect its structure.
+
+
+## Local sermon/conversation paste preview (unreviewed)
+
+An offline, browser-only **structure preview** is available without any backend or AI model:
+
+    npm run preview:intake
+
+Then visit http://127.0.0.1:4173. Paste up to 60,000 UTF-16 code units; the preview marks supplied speaker labels, questions, quotations, hypothetical statements and unreviewed candidate beliefs, with raw-text offsets. Clear removes the text from the page. No logging, remote API calls, persistent browser storage, doctrinal verdicts or abuse/cult judgments are implemented. This is a prototype, **not** a production privacy/security certification and **not** theological verification.
+
+A JSON preview from a **synthetic** example is also available:
+
+    npm run intake -- fixtures/intake-synthetic.txt conversation
+
+The source parser intentionally does not authenticate speaker labels, disambiguate every quotation, split complex theology into atomic claims, or derive users' religious identity. Quoted claims and AI-generated replies must not be interpreted as the uploader's beliefs. Input analysis is deliberately local; review privacy and licensing before handling actual third-party transcripts or exposing a remote service.
+
+For the evidence-verified version, see #25. For defensible Nicene/Protestant and safeguarding cautions, see #32–#35 and [Deep research requests](docs/DEEP_RESEARCH_REQUESTS.md). Neither automated theology nor safeguarding conclusions are ready for deployment.

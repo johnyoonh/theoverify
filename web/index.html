@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>TheoVerify — Local transcript preview</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">TheoVerify · Research prototype</p>
+    <h1>Paste a sermon or conversation</h1>
+    <p class="lead">Inspect speakers, questions, quotations, and candidate beliefs without uploading your text. This preview does <strong>not</strong> evaluate orthodoxy, theological alignment, abuse, or cult-like practices.</p>
+  </header>
+  <section aria-labelledby="paste-heading">
+    <h2 id="paste-heading">Private, local preview</h2>
+    <form id="intake-form">
+      <label for="source-type">Text type</label>
+      <select id="source-type">
+        <option value="sermon">Sermon / teaching</option>
+        <option value="conversation">Conversation / dialogue</option>
+        <option value="ai_chat">AI chat excerpt</option>
+        <option value="other">Other text</option>
+      </select>
+      <label for="paste-content">Paste plain text (up to 60,000 characters)</label>
+      <textarea id="paste-content" rows="11" maxlength="60000" spellcheck="false" placeholder="[00:01:23] Speaker: I believe...&#10;[00:01:26] Listener: Could you explain...?" required></textarea>
+      <div class="actions">
+        <button type="submit">Preview structure</button>
+        <button id="clear" type="button" class="secondary">Clear all</button>
+      </div>
+      <p class="privacy">No login, analytics, cookies, localStorage, backend API calls, or remote model inference. Your text stays in this browser tab during this local preview. Do not assume a future online service has the same privacy properties.</p>
+    </form>
+  </section>
+  <section id="results" aria-label="Preview results" aria-live="polite" hidden></section>
+  <footer>All statements are unreviewed. A quoted objection or AI-generated response must not be attributed as the uploader's belief. No religious identity or reputation judgments are made.</footer>
+</main>
+</body>
+</html>

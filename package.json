@@ -13,6 +13,8 @@
     "check": "npm run check:data && npm run check:evaluations && npm test",
     "claims": "node src/cli.mjs claims",
     "assess": "node src/cli.mjs assess",
-    "check:evaluations": "node src/check-evaluations.mjs"
+    "check:evaluations": "node src/check-evaluations.mjs",
+    "intake": "node src/intake/cli.mjs",
+    "preview:intake": "node scripts/serve-intake.mjs"
   }
 }

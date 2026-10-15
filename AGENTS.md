@@ -13,3 +13,7 @@
 10. Treat data/sources/manifest.json as metadata-only; no full-text acquisition or third-party dataset incorporation without separate edition, checksum, file-level license and contamination review.
 
 11. All evaluation examples must use task-specific labels and leak-resistant partitions. Synthetic fixtures are **not gold** and must never be scored or cited as model accuracy; `not_specified` requires a complete and human-reviewed edition-level scope analysis.
+
+12. Treat all sermon/transcript/chat imports as untrusted, sensitive material. The local preview must remain ephemeral, with no hidden network requests or persistent raw-content logging, and must use textContent rather than HTML interpretation. Keep input-size caps, explicit line offsets and original role/quote provenance.
+13. Sentence heuristics are **candidate extraction**, not speaker authentication, atomic theological parsing, user-belief confirmation, orthodoxy assessment or safeguarding diagnosis. Do not relabel model replies, questions, hypotheticals or quotations as endorsed positions. No automated person/church 'heresy' or 'cult' labels.
+14. Deep-research briefs in docs/DEEP_RESEARCH_REQUESTS.md are pending research; they are not approved reviewer rules. #32–#35 require qualified theological and safeguarding review before producing public caution findings.

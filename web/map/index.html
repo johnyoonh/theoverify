@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Explore theological questions through primary sources, careful comparisons, and conversation.">
+  <title>TheoVerify — Theological evidence map</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to evidence map</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Case studies">
+      <a class="brand" href="#main" aria-label="TheoVerify evidence map"><span class="brand-mark" aria-hidden="true">t<span>v</span></span><span>TheoVerify<small>THEOLOGICAL RESEARCH</small></span></a>
+      <div class="sidebar-intro"><span class="overline">THE EVIDENCE ATLAS</span><p>Understand the teaching.<br>Examine the evidence.</p></div>
+      <label class="search-label" for="case-search">Find a question</label>
+      <div class="search-wrap"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input id="case-search" type="search" placeholder="Search this collection" autocomplete="off"></div>
+      <div class="nav-heading"><span>CASE STUDIES</span><span id="case-count">—</span></div>
+      <nav id="case-list" aria-label="Select a theological question"></nav>
+      <p id="no-cases" class="empty-search" hidden>No questions match. Try “God,” “Father,” or “Christ.”</p>
+      <div class="sidebar-bottom"><span class="collection-line"></span><p class="overline">CURRENT COLLECTION</p><p>Joseph Smith &amp; the<br>Baptist Faith and Message</p><small>Public sources. Focused questions.<br>Room for careful interpretation.</small></div>
+    </aside>
+
+    <main id="main" tabindex="-1">
+      <header class="topbar"><div class="breadcrumb">Research workspace <span aria-hidden="true">/</span> <strong>Evidence map</strong></div><span class="prototype-label">Research preview</span></header>
+      <div class="main-content">
+        <div id="load-error" class="error-notice" role="alert" hidden></div>
+        <div id="loading" class="loading-state" role="status">Opening the evidence collection…</div>
+        <div id="workspace" hidden>
+          <section class="case-header" aria-labelledby="case-title">
+            <div class="case-heading"><p id="case-topic" class="overline teal"></p><h1 id="case-title"></h1><p id="case-summary" class="lead"></p></div>
+            <div class="header-actions"><button id="export-brief" class="button primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"></path></svg>Export discussion brief</button><button id="copy-brief" class="button quiet" type="button">Copy brief</button></div>
+          </section>
+          <div class="review-banner"><span class="review-symbol" aria-hidden="true">i</span><p><strong>Draft research, open to review.</strong> These original paraphrases and comparisons await two independent qualified human source checks.</p></div>
+
+          <div class="research-grid">
+            <section class="map-section" aria-labelledby="map-heading">
+              <div class="panel-heading"><h2 id="map-heading">Follow the evidence</h2><span class="secondary-label">Select a position to inspect its source</span></div>
+              <div class="evidence-map">
+                <div class="question-node"><span class="overline">THE QUESTION</span><h3 id="map-question"></h3></div>
+                <div class="map-branches" aria-hidden="true"><span></span><span></span></div>
+                <div id="proposition-nodes" class="proposition-nodes"></div>
+                <div class="map-converge" aria-hidden="true"><span></span><span></span></div>
+                <div id="comparison-node" class="comparison-node"><div class="comparison-heading"><span class="comparison-icon" aria-hidden="true">≈</span><div><p class="overline">READING THE COMPARISON</p><h3 id="comparison-label"></h3></div></div><p id="comparison-rationale"></p></div>
+              </div>
+              <div class="map-key" aria-label="Evidence key"><span><i class="key-mark explicit"></i>Explicit statement</span><span><i class="key-mark interpretive"></i>Interpretation</span><span><i class="key-mark insufficient"></i>Limited evidence</span></div>
+            </section>
+
+            <aside class="source-panel" aria-labelledby="source-heading">
+              <div class="panel-heading"><h2 id="source-heading">Source detail</h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7l2 2 2-2h7v15h-7l-2 2-2-2H3zM12 6v15"></path></svg></div>
+              <div id="source-detail" aria-live="polite"></div>
+            </aside>
+          </div>
+
+          <div class="lower-grid">
+            <section class="discussion-panel" aria-labelledby="discussion-heading"><p class="overline teal">FROM RESEARCH TO CONVERSATION</p><h2 id="discussion-heading">Begin with a better question.</h2><p class="section-intro">Use the distinctions above to prepare for a thoughtful conversation.</p><ol id="discussion-questions"></ol></section>
+            <section class="assistant-panel" aria-labelledby="assistant-heading"><div class="assistant-title"><h2 id="assistant-heading">Explore with AI</h2><span id="ai-status" class="status-pill">Checking availability</span></div><p class="section-intro">Ask about this case. The assistant works with the draft summaries on this page; it does not independently verify the original sources.</p>
+              <form id="question-form"><label for="research-question">Your research question</label><textarea id="research-question" rows="3" maxlength="1200" placeholder="What distinction should I clarify before comparing these teachings?" required disabled></textarea><div class="ask-actions"><small id="ai-help">Checking the optional research assistant…</small><button id="ask-button" class="button primary" type="submit" disabled>Ask with AI</button></div><p class="ai-privacy">On submission, your question and this case’s draft summaries are sent to the configured AI provider. Do not include private or personal information.</p></form>
+              <div id="ai-answer" aria-live="polite" hidden></div>
+            </section>
+          </div>
+          <footer class="page-footer"><span class="footer-brand">TheoVerify</span><p>Examine public teachings with care. Source comparison supports human discernment; it does not assess a person’s faith, salvation, or church membership.</p><span id="collection-version"></span></footer>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

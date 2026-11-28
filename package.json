@@ -10,11 +10,16 @@
   "scripts": {
     "check:data": "node src/cli.mjs check && node src/check-sources.mjs",
     "test": "node --test",
-    "check": "npm run check:data && npm run check:evaluations && npm test",
+    "check": "npm run check:data && npm run check:evaluations && npm run check:maps && npm test",
     "claims": "node src/cli.mjs claims",
     "assess": "node src/cli.mjs assess",
     "check:evaluations": "node src/check-evaluations.mjs",
     "intake": "node src/intake/cli.mjs",
-    "preview:intake": "node scripts/serve-intake.mjs"
+    "preview:intake": "node scripts/serve-intake.mjs",
+    "check:maps": "node src/check-maps.mjs",
+    "preview:map": "node scripts/serve-map.mjs",
+    "dev": "node scripts/serve-map.mjs",
+    "build:map": "node scripts/build-map.mjs"
   }
 }
+

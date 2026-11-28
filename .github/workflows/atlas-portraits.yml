@@ -1,0 +1,25 @@
+name: Build atlas with cached portraits
+on:
+  pull_request:
+    paths:
+      - 'web/atlas/index.html'
+      - 'scripts/cache-atlas-portraits.py'
+      - '.github/workflows/atlas-portraits.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cache:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache openly licensed portraits
+        run: python3 scripts/cache-atlas-portraits.py web/atlas/index.html dist/atlas/TheoVerify-Atlas-offline.html
+      - name: Upload standalone preview
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: theoverify-atlas-offline
+          path: dist/atlas/TheoVerify-Atlas-offline.html
+          if-no-files-found: error

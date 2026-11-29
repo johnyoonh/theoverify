@@ -64,3 +64,16 @@ test('speaker context must be one of the source-checked spans',async()=>{
  const f=fixture(),row=f.dataset.rows[0];row.task='speaker_attribution';row.speaker='Example Author';row.contextSpanIds=['unverified'];
  await assert.rejects(runShadow(f),/context/);
 });
+
+test('Decider low answer mass routes to reasoning; engines cannot mutate another engine input',async()=>{
+ const f=fixture();
+ const low={...yes,provider:'anyjev-decider',raw:{level:'L0',gatewayFingerprint:'b'.repeat(64),
+   diagnostics:{answer_mass:.001,permutations:3,prior_method:'content_free',order_flip_raw:.3,order_flip_l0:0}}};
+ const r=await runShadow({...f,mode:'mock',maxReasoningCalls:1,engines:[
+   engine('mock-a',async input=>{input.evidence[0].text='changed';return low;}),
+   engine('mock-b',async input=>{assert.equal(input.evidence[0].text,'Synthetic excerpt, not a real person.');return yes;}),
+   {...engine('reason-a',async()=>({...yes,probabilities:null})),tier:'reasoning'}]});
+ assert.equal(r.reasoningCalls,1);assert.ok(r.rows[0].reasons.includes('low_answer_mass'));
+ assert.equal(r.rows[0].results[0].diagnostics.answerMass,.001);
+ assert.equal(r.rows[0].results[1].status,'ok');
+});

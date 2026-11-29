@@ -51,10 +51,26 @@ function validateResult(result,labels,ids,engine) {
       (engine.expectedModel&&result.model!==engine.expectedModel)||
       (engine.expectedRubric&&result.rubricFingerprint!==engine.expectedRubric))
     throw new TypeError('Invalid provider response');
+  let diagnostics=null;
+  if(result.provider==='anyjev-decider'){
+    const raw=result.raw,diag=raw?.diagnostics;
+    if(!['raw','L0'].includes(raw?.level)||!hex(raw.gatewayFingerprint)||!diag||
+       typeof diag.answer_mass!=='number'||!Number.isFinite(diag.answer_mass)||diag.answer_mass<0||diag.answer_mass>1||
+       diag.permutations!==(raw.level==='L0'?3:1)||!['none','content_free'].includes(diag.prior_method))
+      throw new TypeError('Invalid Decider diagnostics');
+    diagnostics={level:raw.level,gatewayFingerprint:raw.gatewayFingerprint,answerMass:diag.answer_mass,
+      permutations:diag.permutations,priorMethod:diag.prior_method};
+    if(raw.level==='L0'){
+      for(const k of ['order_flip_raw','order_flip_l0']){
+        if(typeof diag[k]!=='number'||!Number.isFinite(diag[k])||diag[k]<0||diag[k]>1) throw new TypeError('Invalid rotation diagnostics');
+        diagnostics[k]=diag[k];
+      }
+    }
+  }
   const sorted=unscored?[]:labels.map(k=>probs[k]).sort((a,b)=>b-a);
   return {verdict:result.verdict,probabilities:unscored?null:Object.fromEntries(labels.map(k=>[k,probs[k]])),
     evidenceIds:[...result.evidenceIds],margin:unscored?null:sorted[0]-sorted[1],
-    confidenceBasis:unscored?'not_reported':'uncalibrated_distribution',
+    confidenceBasis:unscored?'not_reported':'uncalibrated_distribution',diagnostics,
     resolvedModel:typeof result.model==='string'?result.model:null,
     rubricFingerprint:typeof result.rubricFingerprint==='string'?result.rubricFingerprint:null};
 }
@@ -62,9 +78,10 @@ function validateResult(result,labels,ids,engine) {
 /** Explicitly invoked offline research runner; the injected engines own their actual egress.
  * No default model, file I/O, publication, policy enforcement, or human-review promotion.
  */
-export async function runShadow({atlas,dataset,engines=[],mode='plan',reviewMargin=.15,maxReasoningCalls=0}){
+export async function runShadow({atlas,dataset,engines=[],mode='plan',reviewMargin=.15,reviewAnswerMass=.05,maxReasoningCalls=0}){
   validate(dataset,atlas);
   if(!['plan','mock','local'].includes(mode)||!Number.isFinite(reviewMargin)||reviewMargin<0||reviewMargin>1||
+     !Number.isFinite(reviewAnswerMass)||reviewAnswerMass<0||reviewAnswerMass>1||
      !Array.isArray(engines)||engines.length>8||!Number.isInteger(maxReasoningCalls)||
      maxReasoningCalls<0||maxReasoningCalls>200) error('run settings');
   if(mode==='mock'&&dataset.kind!=='synthetic_fixture') error('mock is for synthetic fixtures only');
@@ -91,7 +108,7 @@ export async function runShadow({atlas,dataset,engines=[],mode='plan',reviewMarg
       const tier=e.tier??'baseline',meta={engineId:e.id,configFingerprint:e.configFingerprint,tier};
       if(mode==='plan'){results.push({...meta,status:'not_run'});return;}
       try{
-        const result=await e.verify(input);
+        const result=await e.verify(structuredClone(input));
         results.push({...meta,status:'ok',...validateResult(result,TASK_LABELS[row.task],new Set(evidence.map(x=>x.id)),e)});
       }catch{
         results.push({...meta,status:'provider_error'});
@@ -103,6 +120,7 @@ export async function runShadow({atlas,dataset,engines=[],mode='plan',reviewMarg
       if(results.some(r=>r.status==='provider_error')) reasons.push('provider_error');
       if(new Set(good.map(r=>r.verdict)).size>1) reasons.push('engine_disagreement');
       if(good.some(r=>r.margin!==null&&r.margin<reviewMargin)) reasons.push('low_margin');
+      if(good.some(r=>r.diagnostics&&r.diagnostics.answerMass<reviewAnswerMass)) reasons.push('low_answer_mass');
       if(good.some(r=>['insufficient','unclear'].includes(r.verdict))) reasons.push('uncertain_evidence');
       if(good.some(r=>['supported','contradicted','endorses','rejects','reports'].includes(r.verdict)&&!r.evidenceIds.length))
         reasons.push('missing_passage_attribution');
@@ -126,6 +144,6 @@ export async function runShadow({atlas,dataset,engines=[],mode='plan',reviewMarg
       reviewStatus:'draft_unreviewed',publicationEligible:false,route:'human_review',reasons:[...new Set(reasons)],results});
   }
   return {schemaVersion:'theoverify-shadow-results-v1',sourceVersion:dataset.sourceVersion,
-    atlasSha256:dataset.atlasSha256,mode,datasetKind:dataset.kind,metricsEligible:false,reasoningCalls,maxReasoningCalls,
+    atlasSha256:dataset.atlasSha256,mode,datasetKind:dataset.kind,metricsEligible:false,reasoningCalls,maxReasoningCalls,reviewMargin,reviewAnswerMass,
     reviewStatus:'draft_unreviewed',publicationEligible:false,rows};
 }

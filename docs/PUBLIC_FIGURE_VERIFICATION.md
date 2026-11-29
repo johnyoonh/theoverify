@@ -17,3 +17,5 @@ The 50–100-row pilot is exploratory, not certification. For a one-sided 95% ex
 ## Bounded reasoning portfolio
 
 Mark injected engines with tier: baseline (default) or reasoning. Baselines run independently; disagreement, low margin, missing passage attribution, insufficient/unclear judgments, provider failure or discourse attribution can trigger the reasoning tier. maxReasoningCalls defaults to zero; count attempted calls, including errors, against the explicit budget. Generative reasoning providers may return probabilities:null; do not manufacture logits or confidence. The output still routes to human review, preserves separate engine results and never mutates the atlas. A concrete local attribution model/adapter and its task-specific benchmark remain follow-up work.
+
+The Decider's sanitized answer-mass and rotation diagnostics are retained. A configurable low answer-mass threshold (default 0.05, an uncalibrated research heuristic) can trigger reasoning even if the conditional probabilities look confident. Each engine receives an independent cloned input.

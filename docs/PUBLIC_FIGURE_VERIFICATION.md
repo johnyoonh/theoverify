@@ -16,6 +16,27 @@ The 50–100-row pilot is exploratory, not certification. For a one-sided 95% ex
 
 ## Bounded reasoning portfolio
 
-Mark injected engines with tier: baseline (default) or reasoning. Baselines run independently; disagreement, low margin, missing passage attribution, insufficient/unclear judgments, provider failure or discourse attribution can trigger the reasoning tier. maxReasoningCalls defaults to zero; count attempted calls, including errors, against the explicit budget. Generative reasoning providers may return probabilities:null; do not manufacture logits or confidence. The output still routes to human review, preserves separate engine results and never mutates the atlas. A concrete local attribution model/adapter and its task-specific benchmark remain follow-up work.
+Mark injected engines with tier: baseline (default) or reasoning. Baselines run independently; disagreement, low margin, missing passage attribution, insufficient/unclear judgments, provider failure or discourse attribution can trigger the reasoning tier. maxReasoningCalls defaults to zero; count attempted calls, including errors, against the explicit budget. Generative reasoning providers may return probabilities:null; do not manufacture logits or confidence. The output still routes to human review, preserves separate engine results and never mutates the atlas. The local attribution adapter below implements the transport and typed contract; live model validation and the independently labeled benchmark remain follow-up work.
 
 The Decider's sanitized answer-mass and rotation diagnostics are retained. A configurable low answer-mass threshold (default 0.05, an uncalibrated research heuristic) can trigger reasoning even if the conditional probabilities look confident. Each engine receives an independent cloned input.
+
+
+## Local speaker-attribution adapter
+
+Issue #41: `createLocalAttributionEngine` in `src/evaluation/local-speaker-attribution.mjs` uses the Ollama structured chat API with a pinned local model alias, manifest SHA-256 and exact runtime version. Install a rights-cleared model yourself and configure a trusted local-only Ollama process with cloud functionality disabled (OLLAMA_NO_CLOUD=1), bound to 127.0.0.1. Use a dedicated offline process with network egress disabled for stronger assurance. The adapter does not install or pull models, make cloud calls, or choose a default checkpoint. Use an explicit local alias with a tag, verify its manifest digest independently, and record the model license and quantization.
+
+```js
+import { createLocalAttributionEngine } from './src/evaluation/local-speaker-attribution.mjs';
+import { runShadow } from './src/evaluation/public-figure-shadow.mjs';
+const engine = createLocalAttributionEngine({
+  model: 'review-judge:local-v1',
+  modelDigest: process.env.REVIEWED_MODEL_DIGEST,
+  runtimeVersion: process.env.REVIEWED_OLLAMA_VERSION,
+});
+// atlas and dataset are explicitly loaded, rights-cleared inputs.
+const result = await runShadow({atlas,dataset,engines:[engine],mode:'local',maxReasoningCalls:1});
+```
+
+The adapter verifies the local version and manifest before and after generation, rejects remote model metadata, disallows redirects, uses one deadline and response/input caps, requests no truncation or context shifting, and rejects incomplete generation and invalid token counts. The exact runtime must be verified to honor truncate/shift and local-only settings; a manifest digest and loopback API are not runtime attestation, nor do returned token counts prove absence of truncation on older builds. Never run against an untrusted or cloud-proxy server. No model is selected or claimed accurate here.
+
+The judge distinguishes personal endorsement, rejection, report and uncertainty; non-unclear outputs must cite supplied span IDs. Rationale is a constrained, evidence-linked code (for example other_view_reported or conditional_or_qualified) rather than free text that could leak source passages. The runner preserves the code, never raw model reasoning, and never promotes results beyond human review. Uncalibrated probabilities are not generated. The surrounding context is bound to actual source span IDs. All tests use synthetic text and mocked provider responses; hard-negative fixtures exercise transport and label boundaries, not model accuracy. A rights-reviewed local checkpoint, actual discourse challenge runs, two qualified independent human reviewers, adjudicated gold and leakage-aware splits remain required for empirical evaluation.

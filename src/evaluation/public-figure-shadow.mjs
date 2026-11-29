@@ -1,4 +1,5 @@
 import { hashText,atlasFingerprint,locateProposition } from '../reviewed-evidence.mjs';
+import { validateAttributionBasis } from './local-speaker-attribution.mjs';
 export const TASK_LABELS=Object.freeze({
   source_fidelity:Object.freeze(['supported','contradicted','insufficient']),
   speaker_attribution:Object.freeze(['endorses','rejects','reports','unclear']),
@@ -67,10 +68,16 @@ function validateResult(result,labels,ids,engine) {
       }
     }
   }
+  let attributionRationale;
+  if(result.provider==='ollama-local-attribution'){
+    if(engine.task!=='speaker_attribution'||!unscored) throw new TypeError('Invalid attribution provider task');
+    attributionRationale=validateAttributionBasis(result.verdict,result.rationaleCode,result.evidenceIds);
+  }
   const sorted=unscored?[]:labels.map(k=>probs[k]).sort((a,b)=>b-a);
   return {verdict:result.verdict,probabilities:unscored?null:Object.fromEntries(labels.map(k=>[k,probs[k]])),
     evidenceIds:[...result.evidenceIds],margin:unscored?null:sorted[0]-sorted[1],
     confidenceBasis:unscored?'not_reported':'uncalibrated_distribution',diagnostics,
+    ...(attributionRationale?{rationaleCode:attributionRationale}:{}),
     resolvedModel:typeof result.model==='string'?result.model:null,
     rubricFingerprint:typeof result.rubricFingerprint==='string'?result.rubricFingerprint:null};
 }
@@ -103,7 +110,8 @@ export async function runShadow({atlas,dataset,engines=[],mode='plan',reviewMarg
     if(row.task==='speaker_attribution') reasons.push('discourse_attribution_review');
     const evidence=row.spans.map(s=>({id:s.id,text:s.text}));
     const input=row.task==='source_fidelity'?{claim:p.text,evidence}:
-      {claim:p.text,speaker:row.speaker,context:row.contextSpanIds.map(id=>evidence.find(e=>e.id===id).text).join('\n\n'),evidence};
+      {claim:p.text,speaker:row.speaker,contextSpanIds:[...row.contextSpanIds],
+        context:row.contextSpanIds.map(id=>evidence.find(e=>e.id===id).text).join('\n\n'),evidence};
     async function invoke(e){
       const tier=e.tier??'baseline',meta={engineId:e.id,configFingerprint:e.configFingerprint,tier};
       if(mode==='plan'){results.push({...meta,status:'not_run'});return;}

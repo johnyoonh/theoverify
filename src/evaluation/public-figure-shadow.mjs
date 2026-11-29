@@ -9,7 +9,7 @@ const nonempty=x=>typeof x==='string'&&x.trim().length>0&&x.length<=32000;
 const key=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_-]{1,119}$/.test(x);
 const error=x=>{throw new TypeError('Invalid shadow input: '+x);};
 const rights=new Set(['public_domain','licensed','permission_granted']);
-function validate(dataset,atlas) {
+export function validateShadowDataset(dataset,atlas) {
   if(dataset?.schemaVersion!=='theoverify-shadow-v1'||!['synthetic_fixture','public_research'].includes(dataset.kind)||
       dataset.sourceVersion!==atlas.sourceVersion||dataset.atlasSha256!==atlasFingerprint(atlas)||
       !Array.isArray(dataset.rows)||dataset.rows.length<1||dataset.rows.length>200) error('schema or corpus fingerprint');
@@ -68,6 +68,45 @@ function validateResult(result,labels,ids,engine) {
       }
     }
   }
+  let decisionIdentity;
+  if(engine.requireDecisionIdentity){
+    const raw=result.raw,aggregate=raw?.aggregateDecision,passages=raw?.passageDecisions;
+    const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(x);
+    const identity=x=>uuid(x?.decisionId)&&hex(x.inputSha256);
+    if(result.provider!=='anyjev-decider'||raw.decisionIdentityVerified!==true||
+       raw.decisionIdentityMode!=='request-echo-v2'||!identity(aggregate)||
+       !Array.isArray(passages)||passages.length!==ids.size||
+       new Set(passages.map(p=>p?.evidenceId)).size!==ids.size||
+       new Set(passages.map(p=>p?.decisionId)).size!==ids.size)
+      throw new TypeError('Missing strict Decider identity');
+    const clean=[];
+    for(const p of passages){
+      const d=p?.diagnostics,q=p?.probabilities;
+      if(!identity(p)||!ids.has(p.evidenceId)||!labels.includes(p.verdict)||
+         !q||Object.keys(q).length!==labels.length||
+         labels.some(k=>!Object.hasOwn(q,k)||typeof q[k]!=='number'||!Number.isFinite(q[k])||q[k]<0||q[k]>1)||
+         Math.abs(labels.reduce((n,k)=>n+q[k],0)-1)>.01||q[p.verdict]+1e-6<Math.max(...labels.map(k=>q[k]))||
+         !d||typeof d.answer_mass!=='number'||!Number.isFinite(d.answer_mass)||d.answer_mass<0||d.answer_mass>1||
+         d.permutations!==diagnostics.permutations||d.prior_method!==diagnostics.priorMethod||
+         d.prior_strength!==raw.diagnostics.prior_strength)
+        throw new TypeError('Invalid strict passage decision');
+      const pd={answerMass:d.answer_mass,permutations:d.permutations,priorMethod:d.prior_method,priorStrength:d.prior_strength};
+      if(raw.level==='L0')for(const k of ['order_flip_raw','order_flip_l0']){
+        if(typeof d[k]!=='number'||!Number.isFinite(d[k])||d[k]<0||d[k]>1)throw new TypeError('Invalid passage rotation diagnostics');
+        pd[k]=d[k];
+      }
+      if(ids.size===1&&(p.decisionId!==aggregate.decisionId||p.inputSha256!==aggregate.inputSha256||
+         p.verdict!==result.verdict||labels.some(k=>Math.abs(q[k]-probs[k])>1e-9)))
+        throw new TypeError('Single-passage decision mismatch');
+      if(ids.size>1&&p.decisionId===aggregate.decisionId)throw new TypeError('Aggregate decision reused');
+      clean.push({evidenceId:p.evidenceId,decisionId:p.decisionId,inputSha256:p.inputSha256,
+        verdict:p.verdict,probabilities:Object.fromEntries(labels.map(k=>[k,q[k]])),diagnostics:pd});
+    }
+    const expected=result.verdict==='insufficient'?[]:clean.filter(p=>p.verdict===result.verdict).map(p=>p.evidenceId);
+    if(expected.length!==result.evidenceIds.length||expected.some(id=>!result.evidenceIds.includes(id)))
+      throw new TypeError('Passage attribution mismatch');
+    decisionIdentity={mode:'request-echo-v2',aggregate:{decisionId:aggregate.decisionId,inputSha256:aggregate.inputSha256},passages:clean};
+  }
   let attributionRationale;
   if(result.provider==='ollama-local-attribution'){
     if(engine.task!=='speaker_attribution'||!unscored) throw new TypeError('Invalid attribution provider task');
@@ -77,6 +116,7 @@ function validateResult(result,labels,ids,engine) {
   return {verdict:result.verdict,probabilities:unscored?null:Object.fromEntries(labels.map(k=>[k,probs[k]])),
     evidenceIds:[...result.evidenceIds],margin:unscored?null:sorted[0]-sorted[1],
     confidenceBasis:unscored?'not_reported':'uncalibrated_distribution',diagnostics,
+    ...(decisionIdentity?{decisionIdentity}:{}),
     ...(attributionRationale?{rationaleCode:attributionRationale}:{}),
     resolvedModel:typeof result.model==='string'?result.model:null,
     rubricFingerprint:typeof result.rubricFingerprint==='string'?result.rubricFingerprint:null};
@@ -86,7 +126,7 @@ function validateResult(result,labels,ids,engine) {
  * No default model, file I/O, publication, policy enforcement, or human-review promotion.
  */
 export async function runShadow({atlas,dataset,engines=[],mode='plan',reviewMargin=.15,reviewAnswerMass=.05,maxReasoningCalls=0}){
-  validate(dataset,atlas);
+  validateShadowDataset(dataset,atlas);
   if(!['plan','mock','local'].includes(mode)||!Number.isFinite(reviewMargin)||reviewMargin<0||reviewMargin>1||
      !Number.isFinite(reviewAnswerMass)||reviewAnswerMass<0||reviewAnswerMass>1||
      !Array.isArray(engines)||engines.length>8||!Number.isInteger(maxReasoningCalls)||

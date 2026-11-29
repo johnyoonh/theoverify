@@ -4,7 +4,32 @@
 
 Version 0.1 is an independent, research-only prototype based on the **Baptist Faith and Message 2000**, including the **June 14, 2023 amendment to Article VI**. It intentionally starts with one confession, not hundreds of denominational categories.
 
-**Status: pre-alpha and not scholarly reviewed.** The initial 14 propositions (nine of 18 BF&M articles) are short original paraphrases marked draft. A deterministic CLI evaluates only explicit `affirm`, `deny`, `unsure`, or `skip` answers. Nothing in this release determines Southern Baptist membership, the truth of a tradition, orthodoxy, spiritual maturity, or a denomination-match percentage. It does not call AI models.
+**Status: pre-alpha and not scholarly reviewed.** The initial 14 propositions (nine of 18 BF&M articles) are short original paraphrases marked draft. A deterministic CLI evaluates only explicit `affirm`, `deny`, `unsure`, or `skip` answers. Nothing in this release determines Southern Baptist membership, the truth of a tradition, orthodoxy, spiritual maturity, or a denomination-match percentage. The explicit-answer CLI and transcript preview do not call AI models. The separate map research assistant described below is optional and uses only the selected curated research case.
+
+## Theological evidence map
+
+Explore a question, compare two source-linked propositions, inspect the interpretive limits, and export a discussion brief:
+
+    npm ci
+    npm run preview:map
+
+Open **http://127.0.0.1:4174**. No credentials or runtime dependencies are needed for the map.
+
+The first collection has three bounded comparisons: the Father's embodiment, divine unity, and Christ's bodily existence. Every proposition and comparison is **draft_unreviewed**. Selecting a source opens its official page; the demo stores original short paraphrases and metadata, not source texts. The existing BF&M assessment and local-only transcript preview remain separate workflows.
+
+For a portable, self-contained HTML demo:
+
+    npm run build:map
+
+Open `dist/index.html` in a browser. Case selection, source inspection, search, and discussion-brief exports work locally. This portable edition does not call an AI service.
+
+### Optional AI research assistant
+
+The server can answer questions about the selected case using an OpenAI API key supplied through the server environment. Set `OPENAI_API_KEY` and optionally `OPENAI_MODEL`, then run `npm run preview:map`. Alternatively, create an ignored `.env` file and run `node --env-file=.env scripts/serve-map.mjs`. Never put an API key in browser JavaScript or commit it.
+
+The UI discloses when questions will be sent to OpenAI. AI answers use the selected case's **draft paraphrases and metadata**, not a fresh reading or verification of the full primary texts. Returned citation identifiers are checked against that case. This establishes reference integrity, not theological accuracy or semantic entailment. Every answer remains an unreviewed research draft. Without a key, the assistant is visibly unavailable while the map continues to work. The existing transcript preview never routes pasted material to this assistant.
+
+See [demo walkthrough](docs/HACKATHON_DEMO.md), [source notes](docs/MAP_SOURCES.md), and [human review protocol](docs/REVIEW_PROTOCOL.md).
 
 ## Run
 

@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "divine-embodiment",
+  "title": "Divine embodiment & the Godhead",
+  "description": "A source-led conversation guide comparing selected Latter-day Saint teachings with the Baptist Faith and Message 2000.",
+  "reviewStatus": "draft_unreviewed",
+  "sourceCheckedOn": "2026-11-27",
+  "entryPoint": {
+    "name": "Joseph Smith",
+    "context": "The official heading of Doctrine and Covenants 130 attributes these instructions to Joseph Smith at Ramus, Illinois, on April 2, 1843. The current Godhead topic is a separate, contemporary institutional source.",
+    "sourceId": "lds-dc-130-22"
+  },
+  "methodNote": "Original draft paraphrases of selected passages. Comparisons are editorial research aids, not automated truth verdicts. No full source text is imported; no qualified human source review is claimed.",
+  "sources": [
+    {
+      "id": "lds-dc-130-22",
+      "title": "Doctrine and Covenants 130",
+      "tradition": "The Church of Jesus Christ of Latter-day Saints",
+      "url": "https://www.churchofjesuschrist.org/study/scriptures/dc-testament/dc/130?lang=eng&id=p22#p22",
+      "edition": "Official English online edition, accessed November 27, 2026",
+      "locator": "Section heading; verse 22",
+      "sourceType": "official_scripture",
+      "acquisitionPolicy": "metadata_only",
+      "reviewStatus": "draft_unreviewed",
+      "scopeNote": "This uses the current official text and its attribution heading, not a critical reconstruction of the 1843 manuscript or every teaching of Joseph Smith."
+    },
+    {
+      "id": "sbc-bfm-2000-2023",
+      "title": "Baptist Faith and Message 2000",
+      "tradition": "Southern Baptist confession",
+      "url": "https://bfm.sbc.net/bfm2000/",
+      "edition": "2000 confession, including the June 14, 2023 Article VI amendment",
+      "locator": "Article II, opening paragraphs and section B",
+      "sourceType": "official_confession",
+      "acquisitionPolicy": "metadata_only",
+      "reviewStatus": "draft_unreviewed",
+      "scopeNote": "This map compares Article II passages. The 2023 amendment concerns Article VI; no earlier edition is silently substituted. This is not a determination of individual membership or church cooperation."
+    },
+    {
+      "id": "lds-godhead-2023",
+      "title": "Godhead — Topics and Questions",
+      "tradition": "The Church of Jesus Christ of Latter-day Saints",
+      "url": "https://www.churchofjesuschrist.org/study/manual/gospel-topics/godhead?lang=eng",
+      "edition": "Topics and Questions (2023), current official English web page",
+      "locator": "Overview, paragraphs 3–6",
+      "sourceType": "official_topic_summary",
+      "acquisitionPolicy": "metadata_only",
+      "reviewStatus": "draft_unreviewed",
+      "scopeNote": "A contemporary institutional explanation, distinct from the historical instructions attributed to Joseph Smith. Live web content is not pinned to an immutable edition."
+    }
+  ],
+  "cases": [
+    {
+      "id": "father-embodiment",
+      "title": "The Father's embodiment",
+      "question": "Does God the Father have a physical body?",
+      "topic": "Nature of God",
+      "summary": "One passage explicitly describes a body; the comparison passage uses spiritual language. The relationship requires interpretation.",
+      "reviewStatus": "draft_unreviewed",
+      "comparison": {
+        "label": "Interpretation required",
+        "kind": "interpretive",
+        "reviewStatus": "draft_unreviewed",
+        "rationale": "The BF&M phrase alone does not expressly formulate a denial of the Father's embodiment. A direct contradiction label would require an additional interpretive argument; this limited comparison cannot establish an edition-wide omission."
+      },
+      "propositions": [
+        {
+          "id": "dc-father-body",
+          "tradition": "Latter-day Saint source",
+          "text": "The Father possesses a tangible body.",
+          "sourceId": "lds-dc-130-22",
+          "locator": "Doctrine and Covenants 130:22",
+          "evidenceKind": "explicit",
+          "reviewStatus": "draft_unreviewed",
+          "scopeNote": "This is a paraphrase of a specified passage, not a judgment of any present-day person's beliefs."
+        },
+        {
+          "id": "bfm-god-spiritual",
+          "tradition": "Southern Baptist confession",
+          "text": "God is described as spiritual and personal.",
+          "sourceId": "sbc-bfm-2000-2023",
+          "locator": "BF&M 2000, Article II, first paragraph",
+          "evidenceKind": "explicit",
+          "reviewStatus": "draft_unreviewed",
+          "scopeNote": "Applying this description as an explicit negation of embodiment would go beyond this paraphrase."
+        }
+      ],
+      "discussionQuestions": [
+        "What does each tradition mean by spiritual or embodied?",
+        "Which additional primary passages and interpretive arguments would clarify this comparison?"
+      ]
+    },
+    {
+      "id": "godhead-unity",
+      "title": "What does divine unity mean?",
+      "question": "How are Father, Son, and Holy Spirit one?",
+      "topic": "Godhead & Trinity",
+      "summary": "Both sources discuss divine unity, but they formulate that unity differently.",
+      "reviewStatus": "draft_unreviewed",
+      "comparison": {
+        "label": "Different formulations",
+        "kind": "difference",
+        "reviewStatus": "draft_unreviewed",
+        "rationale": "The LDS summary distinguishes beings and locates unity in purpose and doctrine. The BF&M describes undivided divine being. Terms and their theological implications still require qualified interpretation."
+      },
+      "propositions": [
+        {
+          "id": "lds-distinct-beings",
+          "tradition": "Latter-day Saint source",
+          "text": "The Godhead comprises separate beings united in purpose and doctrine.",
+          "sourceId": "lds-godhead-2023",
+          "locator": "Godhead, Overview, paragraphs 3–6",
+          "evidenceKind": "explicit",
+          "reviewStatus": "draft_unreviewed",
+          "scopeNote": "This contemporary institutional summary must not be presented as a verbatim historical quotation from Joseph Smith."
+        },
+        {
+          "id": "bfm-undivided-being",
+          "tradition": "Southern Baptist confession",
+          "text": "The triune God's personal distinctions do not divide divine being.",
+          "sourceId": "sbc-bfm-2000-2023",
+          "locator": "BF&M 2000, Article II, second paragraph",
+          "evidenceKind": "explicit",
+          "reviewStatus": "draft_unreviewed",
+          "scopeNote": "Selected confessional wording, not a complete account of Baptist Trinitarian theology."
+        }
+      ],
+      "discussionQuestions": [
+        "How do you distinguish a person, a being, and a shared purpose?",
+        "Where do shared words conceal different theological meanings?"
+      ]
+    },
+    {
+      "id": "risen-christ-body",
+      "title": "Christ's bodily existence",
+      "question": "Do these sources describe the Son as embodied?",
+      "topic": "Christology",
+      "summary": "The selected passages both describe bodily existence, providing a bounded point of common ground.",
+      "reviewStatus": "draft_unreviewed",
+      "comparison": {
+        "label": "Limited common ground",
+        "kind": "common_ground",
+        "reviewStatus": "draft_unreviewed",
+        "rationale": "Both passages describe the Son as embodied. That overlap does not establish equivalent accounts of Christ's divine nature, origin, or relation to the Father."
+      },
+      "propositions": [
+        {
+          "id": "dc-son-body",
+          "tradition": "Latter-day Saint source",
+          "text": "The Son also possesses a tangible body.",
+          "sourceId": "lds-dc-130-22",
+          "locator": "Doctrine and Covenants 130:22",
+          "evidenceKind": "explicit",
+          "reviewStatus": "draft_unreviewed",
+          "scopeNote": "This comparison is restricted to embodiment."
+        },
+        {
+          "id": "bfm-resurrection-body",
+          "tradition": "Southern Baptist confession",
+          "text": "Christ was resurrected with a glorified body.",
+          "sourceId": "sbc-bfm-2000-2023",
+          "locator": "BF&M 2000, Article II.B, second paragraph",
+          "evidenceKind": "explicit",
+          "reviewStatus": "draft_unreviewed",
+          "scopeNote": "A shared narrow proposition must not become a whole-tradition alignment score."
+        }
+      ],
+      "discussionQuestions": [
+        "How could this specific common ground help begin a respectful conversation?",
+        "Which questions about Christ remain unresolved by these two passages?"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runMatchedAudit } from '../src/evaluation/matched-atlas-audit.mjs';
+import { runMatchedAudit,deciderRuntimeFingerprint } from '../src/evaluation/matched-atlas-audit.mjs';
 import { syntheticAtlas } from './helpers/synthetic-atlas.mjs';
 import { atlasFingerprint,hashText } from '../src/reviewed-evidence.mjs';
 const H='a'.repeat(64),G='b'.repeat(64),R='c'.repeat(64),O=['supported','contradicted','insufficient'];
@@ -19,7 +19,7 @@ function fixture(){
 }
 function profile(id,prior='content_free',optionOrder=O){
  return {id,task:'source_fidelity',family:'anyjev-decider',modelFingerprint:H,configFingerprint:hashText(id),
-   rubricFingerprint:R,gatewayFingerprint:G,level:'L0',prior,optionOrder};
+   rubricFingerprint:R,gatewayFingerprint:G,runtimeFingerprint:deciderRuntimeFingerprint({modelSha256:H}),level:'L0',prior,optionOrder};
 }
 const uid=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
 function engine(p,answer='supported',drift=false){
@@ -28,7 +28,7 @@ function engine(p,answer='supported',drift=false){
    const probs=answer==='supported'?{supported:.8,contradicted:.1,insufficient:.1}:{supported:.1,contradicted:.1,insufficient:.8};
    const diagnostics={answer_mass:.01,permutations:3,prior_method:p.prior,prior_strength:p.prior==='none'?0:1,order_flip_raw:.5,order_flip_l0:0};
    const aggregateDecision={decisionId:uid(1),inputSha256:H};
-   return {provider:'anyjev-decider',rubricFingerprint:R,verdict:answer,probabilities:probs,
+   return {claim:input.claim,provider:'anyjev-decider',rubricFingerprint:R,verdict:answer,probabilities:probs,
      evidenceIds:answer==='supported'?input.evidence.map(e=>e.id):[],
      raw:{decisionIdentityVerified:!drift,decisionIdentityMode:'request-echo-v2',configuredCheckpoint:H,config:{modelSha256:H},
        gatewayFingerprint:G,level:'L0',optionOrder:p.optionOrder,diagnostics,aggregateDecision,
@@ -72,4 +72,13 @@ test('rejects stale atlas, conflicting profiles and unverified source before exe
  f.dataset.rows[0].spans[0].text='modified';
  await assert.rejects(runMatchedAudit({...f,mode:'mock',engines:[engine(a)]}),/checksum/);
  f.manifest.atlasSha256=G;await assert.rejects(runMatchedAudit(f),/manifest/);
+});
+
+test('different runtime configurations are not labeled an isolated prior contrast',async()=>{
+ const f=fixture(),a=profile('l0-a'),b={...profile('l0-b','none'),runtimeFingerprint:deciderRuntimeFingerprint({modelSha256:H,context:8192})};
+ f.manifest.profiles=[a,b];
+ const other=engine(b),original=other.verify;other.verify=async input=>{const r=await original(input);r.raw.config.context=8192;return r;};
+ const result=await runMatchedAudit({...f,mode:'mock',engines:[engine(a),other]});
+ assert.equal(result.comparisons.length,0);assert.equal(result.unmatchedProfiles.length,1);
+ assert.ok(result.rows.every(r=>r.results.every(x=>x.status==='ok')));
 });

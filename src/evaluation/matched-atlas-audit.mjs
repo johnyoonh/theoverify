@@ -9,6 +9,13 @@ const fail=x=>{throw new TypeError('Invalid matched audit: '+x);};
 const order=(a,b)=>a<b?-1:a>b?1:0;
 const digest=x=>hashText(JSON.stringify(x));
 const compareKey=r=>JSON.stringify([r.caseId,r.propositionId,r.task]);
+// Remove only the experimental factors. Different backend/runtime settings
+// are not an isolated order/prior/rotation experiment.
+export function deciderRuntimeFingerprint(config){
+  if(!config||typeof config!=='object'||Array.isArray(config))fail('missing Decider runtime configuration');
+  const factors=new Set(['level','prior','priorStrength','canonicalOrder']);
+  return digest(Object.fromEntries(Object.entries(config).filter(([k])=>!factors.has(k)).sort(([a],[b])=>order(a,b))));
+}
 const publicURL=url=>{try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password?u.href:null;}catch{return null;}};
 const isPersonal=(c,s,atlas)=>s.attribution==='personal'&&s.sourceType==='individual_primary'&&
   atlas.figures.some(f=>f.id===c.figureId&&f.name===s.author);
@@ -27,11 +34,11 @@ function validateManifest(m,atlas){
        !hex(p.modelFingerprint)||!hex(p.configFingerprint)||!hex(p.rubricFingerprint))fail('profile identity');
     ids.add(p.id);
     if(p.family==='anyjev-decider'){
-      if(p.task!=='source_fidelity'||!hex(p.gatewayFingerprint)||!['raw','L0'].includes(p.level)||
+      if(p.task!=='source_fidelity'||!hex(p.gatewayFingerprint)||!hex(p.runtimeFingerprint)||!['raw','L0'].includes(p.level)||
          !['none','content_free'].includes(p.prior)||(p.level==='raw'&&p.prior!=='none')||
          !Array.isArray(p.optionOrder)||p.optionOrder.length!==3||new Set(p.optionOrder).size!==3||
          p.optionOrder.some(x=>!LABELS.includes(x)))fail('Decider profile');
-    }else if(!text(p.expectedModel)||
+    }else if(!text(p.expectedModel)||!p.expectedModel.includes('@sha256:'+p.modelFingerprint)||
        (p.family==='nli'?p.task!=='source_fidelity':p.task!=='speaker_attribution'))fail('model/task mismatch');
   }
   return m;
@@ -47,7 +54,7 @@ export function auditInputFingerprint(row){
 function profileRecord(p){
   return {id:p.id,task:p.task,family:p.family,modelFingerprint:p.modelFingerprint,
     configFingerprint:p.configFingerprint,rubricFingerprint:p.rubricFingerprint,
-    ...(p.family==='anyjev-decider'?{gatewayFingerprint:p.gatewayFingerprint,level:p.level,prior:p.prior,optionOrder:[...p.optionOrder]}:{expectedModel:p.expectedModel})};
+    ...(p.family==='anyjev-decider'?{gatewayFingerprint:p.gatewayFingerprint,runtimeFingerprint:p.runtimeFingerprint,level:p.level,prior:p.prior,optionOrder:[...p.optionOrder]}:{expectedModel:p.expectedModel})};
 }
 function wrapEngine(profile,engine,mode){
   if(!engine||engine.id!==profile.id||engine.task!==profile.task||engine.configFingerprint!==profile.configFingerprint||
@@ -60,11 +67,12 @@ function wrapEngine(profile,engine,mode){
     async verify(input){
       const result=await engine.verify(input);
       if(result?.rubricFingerprint!==profile.rubricFingerprint)fail('rubric drift');
+      if(profile.task==='source_fidelity'&&result.claim!==input.claim)fail('claim drift');
       if(profile.family==='anyjev-decider'){
         const raw=result.raw,d=raw?.diagnostics;
         if(result.provider!=='anyjev-decider'||raw?.decisionIdentityVerified!==true||
            raw.configuredCheckpoint!==profile.modelFingerprint||raw.config?.modelSha256!==profile.modelFingerprint||
-           raw.gatewayFingerprint!==profile.gatewayFingerprint||raw.level!==profile.level||
+           raw.gatewayFingerprint!==profile.gatewayFingerprint||deciderRuntimeFingerprint(raw.config)!==profile.runtimeFingerprint||raw.level!==profile.level||
            d?.prior_method!==profile.prior||d.prior_strength!==(profile.prior==='content_free'?1:0)||
            JSON.stringify(raw.optionOrder)!==JSON.stringify(profile.optionOrder))fail('Decider profile drift');
       }else if(result.model!==profile.expectedModel||
@@ -77,7 +85,7 @@ function pairKind(a,b){
   if(a.task!==b.task)return null;
   if(a.family!==b.family||a.modelFingerprint!==b.modelFingerprint)return 'cross_engine';
   if(a.rubricFingerprint!==b.rubricFingerprint)return null;
-  if(a.family!=='anyjev-decider')return null;
+  if(a.family!=='anyjev-decider'||a.runtimeFingerprint!==b.runtimeFingerprint)return null;
   const sameOrder=JSON.stringify(a.optionOrder)===JSON.stringify(b.optionOrder);
   if(a.level===b.level&&a.prior===b.prior&&!sameOrder)return 'between_order';
   if(a.level==='L0'&&b.level==='L0'&&a.prior!==b.prior&&sameOrder)return 'prior_mode';
@@ -124,7 +132,7 @@ export function summarizeMatched(rows,profiles){
         meanWithinItemRawFlip:values.length?values.reduce((a,b)=>a+b,0)/values.length:null});
     }
   }
-  return {comparisons,rotationDiagnostics};
+  return {comparisons,rotationDiagnostics,unmatchedProfiles:profiles.flatMap((a,i)=>profiles.slice(i+1).filter(b=>a.task===b.task&&!pairKind(a,b)).map(b=>({left:a.id,right:b.id,reason:'not_an_isolated_matched_contrast'})))};
 }
 
 const PRIORITIES=['source_access_incomplete','missing_authorized_passage','missing_authorized_context','provider_error',

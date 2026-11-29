@@ -50,6 +50,7 @@ export function createMapServer({
   catalog,
   previewOrigin = process.env.THEOVERIFY_PREVIEW_ORIGIN || '',
 } = {}) {
+  const key = typeof apiKey === 'string' ? apiKey.trim() : '';
   const data = catalog ?? validateResearchMap(JSON.parse(readFileSync(DATA, 'utf8')));
   let preview = null;
   if (previewOrigin) {
@@ -86,11 +87,21 @@ export function createMapServer({
         const input = await readJSON(req);
         const { question, selectedCase } = validateQuestion(input, data);
         if (inFlight) throw new DiscussionError(429, 'A discussion draft is already running. Please wait.');
+        const controller = new AbortController();
+        const onClose = () => { if (!res.writableEnded) controller.abort(); };
+        req.on('close', onClose);
+        res.on('close', onClose);
         inFlight = true;
         try {
-          sendJSON(res, 200, await discussCase({ question, selectedCase, catalog: data, apiKey, model, fetchImpl, timeoutMs }));
-        } finally { inFlight = false; }
+          const result = await discussCase({ question, selectedCase, catalog: data, apiKey: key, model, fetchImpl, timeoutMs, signal: controller.signal });
+          if (!res.writableEnded && !res.destroyed) sendJSON(res, 200, result);
+        } finally {
+          req.off('close', onClose);
+          res.off('close', onClose);
+          inFlight = false;
+        }
       } catch (error) {
+        if (res.writableEnded || res.destroyed) return;
         sendJSON(res, error instanceof DiscussionError ? error.status : 500,
           { error: error instanceof DiscussionError ? error.message : 'The discussion preview is unavailable.' });
       }
@@ -100,8 +111,8 @@ export function createMapServer({
       res.setHeader('Allow', 'GET, HEAD'); sendJSON(res, 405, { error: 'Method not allowed.' }); return;
     }
     if (path === '/api/status') {
-      sendJSON(res, 200, { enabled: Boolean(apiKey), provider: apiKey ? 'openai' : 'none',
-        ...(apiKey ? { model } : {}), mode: 'draft_research' }, req.method === 'HEAD');
+      sendJSON(res, 200, { enabled: Boolean(key), provider: key ? 'openai' : 'none',
+        ...(key ? { model } : {}), mode: 'draft_research' }, req.method === 'HEAD');
       return;
     }
     const asset = Object.hasOwn(ASSETS, path) ? ASSETS[path] : undefined;
@@ -122,8 +133,9 @@ export function parseMapListenOptions(args = process.argv.slice(2), env = proces
   const { values } = parseArgs({ args, strict: true, allowPositionals: false, options: {
     host: { type: 'string' }, port: { type: 'string' }, strictPort: { type: 'boolean' },
   } });
-  const port = Number(values.port ?? env.PORT ?? env.THEOVERIFY_MAP_PORT ?? 4174);
-  const bindHost = values.host ?? env.HOST ?? '127.0.0.1';
+  const nonEmpty = value => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
+  const port = Number(values.port ?? nonEmpty(env.PORT) ?? nonEmpty(env.THEOVERIFY_MAP_PORT) ?? 4174);
+  const bindHost = values.host ?? nonEmpty(env.HOST) ?? '127.0.0.1';
   if (!Number.isInteger(port) || port < 1024 || port > 65535) {
     throw new Error('Port must be an integer between 1024 and 65535.');
   }
@@ -149,8 +161,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (!server) process.exit(1);
     server.on('error', () => { process.stderr.write('The map preview could not start. Check the port.\n'); process.exitCode = 1; });
     server.listen(port, bindHost, () => {
-      process.stdout.write(`TheoVerify evidence map: http://127.0.0.1:${port}\n`);
-      process.stdout.write(process.env.OPENAI_API_KEY ? 'Optional AI discussion configured; questions are sent only when you ask.\n' : 'Local map mode. Set OPENAI_API_KEY on the server to enable optional AI discussion.\n');
+      const displayHost = bindHost === '::1' ? '[::1]' : bindHost === 'localhost' ? 'localhost' : '127.0.0.1';
+      process.stdout.write(`TheoVerify evidence map: http://${displayHost}:${port}\n`);
+      process.stdout.write(process.env.OPENAI_API_KEY?.trim() ? 'Optional AI discussion configured; questions are sent only when you ask.\n' : 'Local map mode. Set OPENAI_API_KEY on the server to enable optional AI discussion.\n');
     });
   }
 }

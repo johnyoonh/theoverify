@@ -67,8 +67,9 @@ function renderSource(proposition) {
 
 function setCaseFromHash() {
   if (!state.data) return;
-  const requested = new URLSearchParams(location.hash.slice(1)).get('case');
-  if (!requested && state.selectedId) return;
+  const hash = location.hash.slice(1);
+  const requested = new URLSearchParams(hash).get('case');
+  if (!requested && hash && state.selectedId) return;
   const item = state.data.cases.find((candidate) => candidate.id === requested) ?? state.data.cases[0];
   if (item.id === state.selectedId) return;
   state.request?.abort();
@@ -189,7 +190,8 @@ async function askQuestion(event) {
   const timeout = setTimeout(() => controller.abort(), 45000);
   try {
     const response = await fetch('/api/discuss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ caseId: item.id, question }), signal: controller.signal });
-    const result = await response.json();
+    let result = {};
+    try { result = await response.json(); } catch { result = {}; }
     if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'The research assistant could not complete this request.');
     if (typeof result.answer !== 'string' || !result.answer.trim()) throw new Error('The provider returned no usable draft.');
     if (requestNumber === state.requestNumber) renderAnswer(result, item, question);

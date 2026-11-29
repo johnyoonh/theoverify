@@ -22,4 +22,3 @@
     "build:map": "node scripts/build-map.mjs"
   }
 }
-

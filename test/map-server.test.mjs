@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
-import { createMapServer } from '../scripts/serve-map.mjs';
+import { createMapServer, parseMapListenOptions } from '../scripts/serve-map.mjs';
 import { discussCase, validateDraft, validateQuestion } from '../src/map/discuss.mjs';
 
 const selectedCase = { id: 'synthetic-case', question: 'Synthetic comparison?', propositions: [
@@ -104,4 +104,67 @@ test('provider errors and incomplete results are redacted', async () => {
     await assert.rejects(discussCase({ question: 'Compare?', selectedCase, catalog, apiKey: 'synthetic-test-key', fetchImpl }),
       error => error.status === 502 && !/secret|private provider|synthetic-test-key/.test(error.message));
   }
+});
+
+test('aborting a pending discussion cancels upstream fetch and releases inFlight', async t => {
+  let aborted = false;
+  let calls = 0;
+  const { base } = await withServer(t, {
+    apiKey: 'synthetic-test-key',
+    fetchImpl: async (_url, options) => {
+      calls++;
+      if (calls === 1) {
+        return await new Promise((_resolve, reject) => {
+          options.signal.addEventListener('abort', () => {
+            aborted = true;
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+          }, { once: true });
+        });
+      }
+      return providerResponse(draft);
+    },
+  });
+  const controller = new AbortController();
+  const first = fetch(`${base}/api/discuss`, {
+    method: 'POST',
+    headers: { Origin: base, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ caseId: selectedCase.id, question: 'First question?' }),
+    signal: controller.signal,
+  }).catch(error => error);
+  await new Promise(resolve => setTimeout(resolve, 30));
+  controller.abort();
+  await first;
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.equal(aborted, true);
+  const second = await fetch(`${base}/api/discuss`, {
+    method: 'POST',
+    headers: { Origin: base, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ caseId: selectedCase.id, question: 'Second question?' }),
+  });
+  assert.equal(second.status, 200);
+});
+
+test('provider schema constrains citations to exact proposition/source pairs', async () => {
+  let capturedSchema;
+  await discussCase({
+    question: 'Compare these drafts.', selectedCase, catalog, apiKey: 'synthetic-test-key',
+    fetchImpl: async (_url, options) => {
+      capturedSchema = JSON.parse(options.body).text.format.schema;
+      return providerResponse(draft);
+    },
+  });
+  const variants = capturedSchema.properties.citations.items.anyOf;
+  assert.equal(variants.length, 2);
+  assert.deepEqual(variants[0].properties.propositionId.enum, ['draft-a']);
+  assert.deepEqual(variants[0].properties.sourceId.enum, ['source-a']);
+  assert.deepEqual(variants[1].properties.propositionId.enum, ['draft-b']);
+  assert.deepEqual(variants[1].properties.sourceId.enum, ['source-b']);
+});
+
+test('whitespace API key is treated as unconfigured and empty PORT/HOST env falls back', async t => {
+  const { base, post } = await withServer(t, { apiKey: '   \n' });
+  const status = await (await fetch(`${base}/api/status`)).json();
+  assert.deepEqual(status, { enabled: false, provider: 'none', mode: 'draft_research' });
+  assert.equal((await post({ caseId: selectedCase.id, question: 'Compare?' })).status, 503);
+  assert.deepEqual(parseMapListenOptions([], { PORT: '', HOST: '' }), { port: 4174, bindHost: '127.0.0.1' });
 });

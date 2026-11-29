@@ -47,8 +47,9 @@ export function validateDraft(draft, selectedCase) {
 }
 
 export async function discussCase({ question, selectedCase, catalog, apiKey,
-  model = DEFAULT_MODEL, fetchImpl = globalThis.fetch, timeoutMs = 20_000 }) {
-  if (!apiKey) throw new DiscussionError(503, 'AI discussion is not configured. You can still explore the map and export a brief.');
+  model = DEFAULT_MODEL, fetchImpl = globalThis.fetch, timeoutMs = 20_000, signal }) {
+  const trimmedKey = typeof apiKey === 'string' ? apiKey.trim() : '';
+  if (!trimmedKey) throw new DiscussionError(503, 'AI discussion is not configured. You can still explore the map and export a brief.');
   const sourceIds = new Set(selectedCase.propositions.map(p => p.sourceId));
   const evidence = {
     schemaVersion: catalog.schemaVersion,
@@ -56,27 +57,31 @@ export async function discussCase({ question, selectedCase, catalog, apiKey,
     case: selectedCase,
     sources: catalog.sources.filter(source => sourceIds.has(source.id)),
   };
+  const citationVariants = selectedCase.propositions.map(p => ({
+    type: 'object', additionalProperties: false, required: ['propositionId', 'sourceId'],
+    properties: {
+      propositionId: { type: 'string', enum: [p.id] },
+      sourceId: { type: 'string', enum: [p.sourceId] },
+    },
+  }));
   const schema = {
     type: 'object', additionalProperties: false, required: ['answer', 'citations'],
     properties: {
       answer: { type: 'string' },
       citations: {
-        type: 'array', items: {
-          type: 'object', additionalProperties: false, required: ['propositionId', 'sourceId'],
-          properties: {
-            propositionId: { type: 'string', enum: selectedCase.propositions.map(p => p.id) },
-            sourceId: { type: 'string', enum: [...sourceIds] },
-          },
-        },
+        type: 'array',
+        items: citationVariants.length === 1 ? citationVariants[0] : { anyOf: citationVariants },
       },
     },
   };
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const requestSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   let response;
   try {
     response = await fetchImpl('https://api.openai.com/v1/responses', {
       method: 'POST', redirect: 'error',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(timeoutMs),
+      headers: { Authorization: `Bearer ${trimmedKey}`, 'Content-Type': 'application/json' },
+      signal: requestSignal,
       body: JSON.stringify({
         model, store: false, max_output_tokens: 1500,
         instructions: [
@@ -88,7 +93,7 @@ export async function discussCase({ question, selectedCase, catalog, apiKey,
           'Do not turn silence in an excerpt into agreement, contradiction, or not_specified for an entire tradition.',
           'Never label a person or church heretical, a cult, saved, unsaved, or assign doctrinal or spiritual scores.',
           'Never claim review, verification, theological truth, or authoritative denomination teachings.',
-          'If the question exceeds this evidence, say what the supplied case cannot establish and offer a useful question for a human reviewer.',
+          'If the question exceeds this evidence, say what the supplied case cannot establish, cite 1 to 6 proposition/source pairs from this case whose scope limits explain that boundary, and offer a useful question for a human reviewer.',
           'Write at most 3 short paragraphs. Refer only to the supplied case. Provide 1 to 6 citations to the proposition/source pairs you used.',
           'Citations point to draft summaries; the reader must inspect the original sources. Return the requested JSON.',
         ].join(' '),
@@ -113,6 +118,9 @@ export async function discussCase({ question, selectedCase, catalog, apiKey,
     };
   } catch (error) {
     if (error instanceof DiscussionError) throw error;
+    if (signal?.aborted) {
+      throw new DiscussionError(499, 'The AI request was canceled.');
+    }
     if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
       throw new DiscussionError(504, 'The AI request timed out. Please try again.');
     }

@@ -40,7 +40,7 @@ test('pins local runtime and manifest, sends bounded structured request, returns
 });
 test('rejects remote endpoints, missing pins, invalid context and cloud aliases before generation',async()=>{
   for(const c of [{endpoint:'https://example.org'},{endpoint:'http://127.0.0.1:11434/path'},
-    {modelDigest:''},{model:'judge:cloud'},{model:'judge'},{maxOutputTokens:0}]){
+    {modelDigest:''},{model:'judge:cloud'},{model:'judge'},{maxOutputTokens:0},{id:['local-judge']}]){
     assert.throws(()=>createLocalAttributionEngine({...config,...c}));
   }
   const {engine,calls}=mock();
@@ -63,10 +63,11 @@ test('malformed, truncated, over-budget, or unrelated response is an error, neve
   const invalid=[
     {...chat,done_reason:'length'},{...chat,model:'another:tag'},{...chat,remote_model:'remote'},
     {...chat,eval_count:385},{...chat,prompt_eval_count:8190},
+    {...chat,message:{...chat.message,tool_calls:{unexpected:true}}},
     {...chat,message:{role:'assistant',content:'not JSON'}},
     ...[
       {...decision,evidenceIds:['invented']},{...decision,evidenceIds:['span-a','span-a']},
-      {...decision,basis:'direct_affirmation'},{...decision,evidenceIds:[]},
+      {...decision,basis:'direct_affirmation'},{...decision,basis:['other_view_reported']},{...decision,evidenceIds:[]},
       {...decision,confidence:1},
     ].map(x=>({...chat,message:{role:'assistant',content:JSON.stringify(x)}})),
   ];

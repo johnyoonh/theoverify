@@ -45,14 +45,14 @@ export class AttributionProviderError extends Error {
 
 /** Structural validation, never a claim that the model or reviewers are correct. */
 export function validateAttributionBasis(verdict,basis,evidenceIds) {
-  if(!Object.hasOwn(ATTRIBUTION_BASES,basis)||ATTRIBUTION_BASES[basis]!==verdict||
+  if(typeof basis!=='string'||!Object.hasOwn(ATTRIBUTION_BASES,basis)||ATTRIBUTION_BASES[basis]!==verdict||
      !Array.isArray(evidenceIds)||(verdict!=='unclear'&&!evidenceIds.length)) fail('INVALID_ATTRIBUTION_BASIS');
   return basis;
 }
 function validateInput(input){
   if(!validText(input?.claim,8000)||!validText(input.speaker,256)||
      !Array.isArray(input.evidence)||input.evidence.length<1||input.evidence.length>8||
-     !Array.isArray(input.contextSpanIds)||!input.contextSpanIds.length||
+     !Array.isArray(input.contextSpanIds)||!input.contextSpanIds.length||input.contextSpanIds.length>8||
      new Set(input.contextSpanIds).size!==input.contextSpanIds.length) fail('INVALID_INPUT');
   const ids=new Set();
   const evidence=input.evidence.map(e=>{
@@ -95,7 +95,7 @@ export function createLocalAttributionEngine({
      typeof modelDigest!=='string'||!HEX.test(modelDigest)||
      !validText(runtimeVersion,64)||!boundedInt(contextTokens,2048,32768)||
      !boundedInt(maxOutputTokens,64,1024)||maxOutputTokens>=contextTokens||
-     !boundedInt(timeoutMs,1,300000)||typeof fetchImpl!=='function'||!ID.test(id))
+     !boundedInt(timeoutMs,1,300000)||typeof fetchImpl!=='function'||typeof id!=='string'||!ID.test(id))
     fail('INVALID_CONFIGURATION');
   const configFingerprint=hashText(JSON.stringify({protocol:'ollama-chat-attribution-v1',model,modelDigest,
     runtimeVersion,contextTokens,maxOutputTokens,timeoutMs,temperature:0,truncate:false,shift:false,
@@ -131,7 +131,8 @@ export function createLocalAttributionEngine({
         });
         if(response?.model!==model||response.remote_model||response.remote_host||
            response.done!==true||response.done_reason!=='stop'||response.message?.role!=='assistant'||
-           response.message.tool_calls?.length||!boundedInt(response.prompt_eval_count,1,contextTokens)||
+           (response.message.tool_calls!=null&&(!Array.isArray(response.message.tool_calls)||response.message.tool_calls.length>0))||
+           !boundedInt(response.prompt_eval_count,1,contextTokens)||
            !boundedInt(response.eval_count,1,maxOutputTokens)||
            response.prompt_eval_count+response.eval_count>=contextTokens||
            !validText(response.message.content,8192)) fail('INCOMPLETE_OR_INVALID_GENERATION');

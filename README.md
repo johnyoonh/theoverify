@@ -2,6 +2,10 @@
 
 **Source-first theological research and confessional alignment.**
 
+**Live theological atlas:** [TheoVerify.org](https://theoverify.org/) · [Guided research pilot](https://theoverify.org/#research) · [Interactive doctrine map](https://theoverify.org/#map).
+
+This repository contains the underlying research prototype and local reproducibility workflows. The live atlas is the public-facing research preview; its draft evidence and comparisons are not independently validated theological judgments.
+
 Version 0.1 is an independent, research-only prototype based on the **Baptist Faith and Message 2000**, including the **June 14, 2023 amendment to Article VI**. It intentionally starts with one confession, not hundreds of denominational categories.
 
 **Status: pre-alpha and not scholarly reviewed.** The initial 14 propositions (nine of 18 BF&M articles) are short original paraphrases marked draft. A deterministic CLI evaluates only explicit `affirm`, `deny`, `unsure`, or `skip` answers. Nothing in this release determines Southern Baptist membership, the truth of a tradition, orthodoxy, spiritual maturity, or a denomination-match percentage. The explicit-answer CLI and transcript preview do not call AI models. The separate map research assistant described below is optional and uses only the selected curated research case.
@@ -61,7 +65,9 @@ Assessment output retains source version, article locator, draft/review state an
 
 The initial ontology and datasets are produced independently from TheoCompass and other theological quizzes; their scoring matrices, question banks and proprietary theological classifications are not incorporated. `jev-ground` is a possible future provider-independent evidence-verification integration—not an authoritative source of doctrine.
 
-Private project, no open-source license selected. This scaffold does not grant third-party redistribution rights.
+This repository is publicly viewable; no open-source license has been selected. Public visibility does not itself grant additional reuse or redistribution rights.
+
+Research release policy: prioritize reproducible methods, documented schemas, and rights-cleared, reviewed evidence for public release. Unpublished research, held-out evaluation data, sensitive materials, and unlicensed source texts should not be published without a separate review. Existing source-specific rights remain applicable.
 
 ## Source provenance and acquisition
 

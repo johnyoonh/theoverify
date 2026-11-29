@@ -40,10 +40,27 @@ test('swapped source, unapproved rights and changed passage are rejected before 
 test('speaker attribution has separate labels, requires context, and never calls fidelity provider',async()=>{
   const f=fixture(),row=f.dataset.rows[0];row.task='speaker_attribution';
   await assert.rejects(runShadow(f),/context/);
-  row.speaker='Example Author';row.speakerContext='The author is summarizing an opponent.';
+  row.speaker='Example Author';row.contextSpanIds=['span-a'];
   const r=await runShadow({...f,mode:'mock',engines:[engine('mock-a',()=>assert.fail('wrong task')),
     engine('mock-b',async input=>{assert.equal(input.speaker,row.speaker);return {verdict:'reports',
       probabilities:{endorses:.1,rejects:.1,reports:.7,unclear:.1},evidenceIds:['span-a']};},'speaker_attribution')]});
   assert.equal(r.rows[0].results[0].verdict,'reports');
   assert.ok(r.rows[0].reasons.includes('discourse_attribution_review'));
+});
+
+test('reasoning is explicitly budgeted, can return no distribution, and cannot publish',async()=>{
+  const f=fixture();
+  const reason={...engine('reason-a',async()=>({verdict:'supported',probabilities:null,evidenceIds:['span-a']})),tier:'reasoning'};
+  const disagreement=engine('mock-b',async()=>({verdict:'insufficient',probabilities:{supported:.1,contradicted:.1,insufficient:.8},evidenceIds:[]}));
+  let r=await runShadow({...f,mode:'mock',engines:[engine('mock-a',async()=>yes),disagreement,reason]});
+  assert.equal(r.rows[0].results[2].status,'budget_exhausted');
+  r=await runShadow({...f,mode:'mock',maxReasoningCalls:1,engines:[engine('mock-a',async()=>yes),disagreement,reason]});
+  assert.equal(r.reasoningCalls,1);assert.equal(r.rows[0].results[2].confidenceBasis,'not_reported');
+  assert.equal(r.rows[0].results[2].probabilities,null);assert.equal(r.publicationEligible,false);
+  r=await runShadow({...f,mode:'mock',maxReasoningCalls:1,engines:[engine('mock-a',async()=>yes),engine('mock-b',async()=>yes),reason]});
+  assert.equal(r.reasoningCalls,0);assert.equal(r.rows[0].results[2].status,'not_needed');
+});
+test('speaker context must be one of the source-checked spans',async()=>{
+ const f=fixture(),row=f.dataset.rows[0];row.task='speaker_attribution';row.speaker='Example Author';row.contextSpanIds=['unverified'];
+ await assert.rejects(runShadow(f),/context/);
 });

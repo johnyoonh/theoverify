@@ -31,26 +31,30 @@ function validate(dataset,atlas) {
     if(row.task==='speaker_attribution'){
       const f=atlas.figures.find(x=>x.id===c.figureId);
       if(s.attribution!=='personal'||s.sourceType!=='individual_primary'||!f||s.author!==f.name||
-          row.speaker!==f.name||!nonempty(row.speakerContext)) error('speaker and discourse context required');
+          row.speaker!==f.name||!Array.isArray(row.contextSpanIds)||!row.contextSpanIds.length||
+          new Set(row.contextSpanIds).size!==row.contextSpanIds.length||row.contextSpanIds.some(id=>!ids.has(id)))
+        error('speaker and hash-checked discourse context required');
     }
-    if(JSON.stringify(row.spans.map(s=>({id:s.id,text:s.text}))).length+(row.speakerContext?.length??0)>32000)
+    if(JSON.stringify(row.spans.map(s=>({id:s.id,text:s.text}))).length>32000)
       error('evidence bundle exceeds limit; not truncated');
   }
 }
 function validateResult(result,labels,ids,engine) {
   const probs=result?.probabilities;
-  if(!labels.includes(result?.verdict)||!probs||Object.keys(probs).length!==labels.length||
+  const unscored=engine.tier==='reasoning'&&probs===null;
+  if(!labels.includes(result?.verdict)||(!unscored&&(!probs||Object.keys(probs).length!==labels.length||
       labels.some(k=>typeof probs[k]!=='number'||!Number.isFinite(probs[k])||probs[k]<0||probs[k]>1)||
       Math.abs(labels.reduce((n,k)=>n+probs[k],0)-1)>.01||
-      probs[result.verdict]+1e-6<Math.max(...labels.map(k=>probs[k]))||
+      probs[result.verdict]+1e-6<Math.max(...labels.map(k=>probs[k]))))||
       !Array.isArray(result.evidenceIds)||new Set(result.evidenceIds).size!==result.evidenceIds.length||
       result.evidenceIds.some(x=>!ids.has(x))||
       (engine.expectedModel&&result.model!==engine.expectedModel)||
       (engine.expectedRubric&&result.rubricFingerprint!==engine.expectedRubric))
     throw new TypeError('Invalid provider response');
-  const sorted=labels.map(k=>probs[k]).sort((a,b)=>b-a);
-  return {verdict:result.verdict,probabilities:Object.fromEntries(labels.map(k=>[k,probs[k]])),
-    evidenceIds:[...result.evidenceIds],margin:sorted[0]-sorted[1],
+  const sorted=unscored?[]:labels.map(k=>probs[k]).sort((a,b)=>b-a);
+  return {verdict:result.verdict,probabilities:unscored?null:Object.fromEntries(labels.map(k=>[k,probs[k]])),
+    evidenceIds:[...result.evidenceIds],margin:unscored?null:sorted[0]-sorted[1],
+    confidenceBasis:unscored?'not_reported':'uncalibrated_distribution',
     resolvedModel:typeof result.model==='string'?result.model:null,
     rubricFingerprint:typeof result.rubricFingerprint==='string'?result.rubricFingerprint:null};
 }
@@ -58,52 +62,70 @@ function validateResult(result,labels,ids,engine) {
 /** Explicitly invoked offline research runner; the injected engines own their actual egress.
  * No default model, file I/O, publication, policy enforcement, or human-review promotion.
  */
-export async function runShadow({atlas,dataset,engines=[],mode='plan',reviewMargin=.15}){
+export async function runShadow({atlas,dataset,engines=[],mode='plan',reviewMargin=.15,maxReasoningCalls=0}){
   validate(dataset,atlas);
   if(!['plan','mock','local'].includes(mode)||!Number.isFinite(reviewMargin)||reviewMargin<0||reviewMargin>1||
-     !Array.isArray(engines)||engines.length>8) error('run settings');
+     !Array.isArray(engines)||engines.length>8||!Number.isInteger(maxReasoningCalls)||
+     maxReasoningCalls<0||maxReasoningCalls>200) error('run settings');
   if(mode==='mock'&&dataset.kind!=='synthetic_fixture') error('mock is for synthetic fixtures only');
   if(mode==='local'&&dataset.kind!=='public_research') error('local run requires rights-cleared public research');
   const engineIds=new Set();
   for(const e of engines){
     if(!key(e?.id)||engineIds.has(e.id)||!Object.hasOwn(TASK_LABELS,e.task)||!hex(e.configFingerprint)||
-       typeof e.verify!=='function'||(mode!=='plan'&&e.kind!==mode)) error('engine identity or execution mode');
+       typeof e.verify!=='function'||!['baseline','reasoning'].includes(e.tier??'baseline')||
+       (mode!=='plan'&&e.kind!==mode)) error('engine identity or execution mode');
     engineIds.add(e.id);
   }
   const rows=[];
+  let reasoningCalls=0;
   for(const row of dataset.rows){
     const {p}=locateProposition(atlas,row);
     const applicable=engines.filter(e=>e.task===row.task);
     const results=[];
-    for(const e of applicable){
-      const meta={engineId:e.id,configFingerprint:e.configFingerprint};
-      if(mode==='plan'){results.push({...meta,status:'not_run'});continue;}
-      const evidence=row.spans.map(s=>({id:s.id,text:s.text}));
-      const input=row.task==='source_fidelity'?{claim:p.text,evidence}:
-        {claim:p.text,speaker:row.speaker,context:row.speakerContext,evidence};
+    const reasons=['independent_human_review_required'];
+    if(row.task==='speaker_attribution') reasons.push('discourse_attribution_review');
+    const evidence=row.spans.map(s=>({id:s.id,text:s.text}));
+    const input=row.task==='source_fidelity'?{claim:p.text,evidence}:
+      {claim:p.text,speaker:row.speaker,context:row.contextSpanIds.map(id=>evidence.find(e=>e.id===id).text).join('\n\n'),evidence};
+    async function invoke(e){
+      const tier=e.tier??'baseline',meta={engineId:e.id,configFingerprint:e.configFingerprint,tier};
+      if(mode==='plan'){results.push({...meta,status:'not_run'});return;}
       try{
         const result=await e.verify(input);
         results.push({...meta,status:'ok',...validateResult(result,TASK_LABELS[row.task],new Set(evidence.map(x=>x.id)),e)});
       }catch{
-        // Never include error messages that may contain source text or credentials.
         results.push({...meta,status:'provider_error'});
       }
     }
-    const good=results.filter(r=>r.status==='ok');
-    const reasons=['independent_human_review_required'];
-    if(row.task==='speaker_attribution') reasons.push('discourse_attribution_review');
-    if(good.length<2) reasons.push('insufficient_cross_engine_comparison');
-    if(results.some(r=>r.status==='provider_error')) reasons.push('provider_error');
-    if(new Set(good.map(r=>r.verdict)).size>1) reasons.push('engine_disagreement');
-    if(good.some(r=>r.margin<reviewMargin)) reasons.push('low_margin');
-    if(good.some(r=>['supported','contradicted','endorses','rejects','reports'].includes(r.verdict)&&!r.evidenceIds.length))
-      reasons.push('missing_passage_attribution');
+    function collectReasons(){
+      const good=results.filter(r=>r.status==='ok');
+      if(good.length<2) reasons.push('insufficient_cross_engine_comparison');
+      if(results.some(r=>r.status==='provider_error')) reasons.push('provider_error');
+      if(new Set(good.map(r=>r.verdict)).size>1) reasons.push('engine_disagreement');
+      if(good.some(r=>r.margin!==null&&r.margin<reviewMargin)) reasons.push('low_margin');
+      if(good.some(r=>['insufficient','unclear'].includes(r.verdict))) reasons.push('uncertain_evidence');
+      if(good.some(r=>['supported','contradicted','endorses','rejects','reports'].includes(r.verdict)&&!r.evidenceIds.length))
+        reasons.push('missing_passage_attribution');
+    }
+    for(const e of applicable.filter(e=>e.tier!=='reasoning')) await invoke(e);
+    collectReasons();
+    // A reasoning call can never change the publication route. Count failed attempts too.
+    const escalate=reasons.length>1;
+    for(const e of applicable.filter(e=>e.tier==='reasoning')){
+      const meta={engineId:e.id,configFingerprint:e.configFingerprint,tier:'reasoning'};
+      if(mode==='plan'){results.push({...meta,status:'not_run'});continue;}
+      if(!escalate){results.push({...meta,status:'not_needed'});continue;}
+      if(reasoningCalls>=maxReasoningCalls){results.push({...meta,status:'budget_exhausted'});reasons.push('reasoning_budget_exhausted');continue;}
+      reasoningCalls++;
+      await invoke(e);
+    }
+    collectReasons();
     rows.push({rowId:row.id,caseId:row.caseId,propositionId:row.propositionId,sourceId:row.sourceId,
       task:row.task,sourceEdition:row.sourceEdition,propositionSha256:row.propositionSha256,
       spans:row.spans.map(s=>({id:s.id,sha256:s.sha256,locator:s.locator})),
-      reviewStatus:'draft_unreviewed',publicationEligible:false,route:'human_review',reasons,results});
+      reviewStatus:'draft_unreviewed',publicationEligible:false,route:'human_review',reasons:[...new Set(reasons)],results});
   }
   return {schemaVersion:'theoverify-shadow-results-v1',sourceVersion:dataset.sourceVersion,
-    atlasSha256:dataset.atlasSha256,mode,datasetKind:dataset.kind,metricsEligible:false,
+    atlasSha256:dataset.atlasSha256,mode,datasetKind:dataset.kind,metricsEligible:false,reasoningCalls,maxReasoningCalls,
     reviewStatus:'draft_unreviewed',publicationEligible:false,rows};
 }

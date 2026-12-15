@@ -10,6 +10,93 @@ Version 0.1 is an independent, research-only prototype based on the **Baptist Fa
 
 **Status: pre-alpha and not scholarly reviewed.** The initial 14 propositions (nine of 18 BF&M articles) are short original paraphrases marked draft. A deterministic CLI evaluates only explicit `affirm`, `deny`, `unsure`, or `skip` answers. Nothing in this release determines Southern Baptist membership, the truth of a tradition, orthodoxy, spiritual maturity, or a denomination-match percentage. The explicit-answer CLI and transcript preview do not call AI models. The separate map research assistant described below is optional and uses only the selected curated research case.
 
+## Technical deep dive: evidence-grounded translation fidelity
+
+TheoVerify keeps **source fidelity, confessional alignment, user stance, and source scope separate**. This section describes the translation-fidelity implementation, not the public atlas's theological conclusions or an independently reviewed translation benchmark.
+
+```mermaid
+flowchart LR
+    A["Versioned request + exact UTF-8 hashes"] --> B{"Validate schema, locale and rights"}
+    B -->|Invalid| X["Reject or abstain"]
+    B -->|Valid| C["Source / target / independent back-translation"]
+    C --> D["Local structural diagnostics"]
+    C --> E["Candidate claims and evidence jobs"]
+    E --> F["Source to back: possible omissions"]
+    E --> G["Back to source: possible additions"]
+    F --> H{"Explicit verification mode"}
+    G --> H
+    H --> I["Offline fixture or local diagnostic"]
+    H --> J["Authorized pinned live verifier"]
+    H --> K["Unavailable / abstained"]
+    I --> R["Validated report"]
+    J --> R
+    K --> R
+    D --> R
+    R --> U["Separate human-review overlay"]
+```
+
+The input includes an independently obtained back-translation; TheoVerify itself does not generate a Pashto translation. Candidate frames are supplied verbatim or use whole segments; neither is assumed to be gold atomic proposition extraction.
+
+### Request / result contract
+
+| Layer | Invariant | Inspect |
+|---|---|---|
+| Input | Opaque asset/segment IDs, locale, timing, source/target/back text and exact SHA-256 fingerprints | [request schema](schemas/translation-fidelity-request.v1.json), [contract](src/translation-fidelity/contract.mjs) |
+| Evidence jobs | Both directions; claim and evidence text with exact spans | [contract](src/translation-fidelity/contract.mjs) |
+| Local checks | Surface negation, actor/attribution and missing-back risks; no finding is not proof | [local diagnostics](src/translation-fidelity/local.mjs) |
+| Semantic result | `supported`, `contradicted`, `insufficient`; positive/negative verdict requires linked evidence | [verification](src/translation-fidelity/verify.mjs) |
+| Execution | Fixture/live/unavailable/abstained distinguished; no silent fallback | [live gate](src/translation-fidelity/live.mjs), [provider specification](src/translation-fidelity/providers.mjs) |
+| Report | Validate schema, spans, fingerprints, execution provenance; preserve review state | [report schema](schemas/translation-fidelity-report.v1.json), [report renderer](src/translation-fidelity/report.mjs) |
+| Human review | Separate attestations; provider output cannot promote release status | [human review](src/translation-fidelity/human-review.mjs), [runbook](docs/TRANSLATION_FIDELITY.md) |
+
+### Failure semantics and an illustrative control
+
+| Source proposition (synthetic) | Candidate back-translation | What to inspect |
+|---|---|---|
+| The message is **not** limited to one nation. | The message is not limited to one nation. | Faithful control; matching wording alone is not semantic certification |
+| The message is **not** limited to one nation. | The message is limited to one nation. | Deliberate negation inversion |
+| A source proposition is present. | Back-translation missing. | No semantic jobs from missing evidence; abstain rather than infer agreement |
+| Any claim | Provider transport fails | Execution unavailable, not semantic insufficiency or a passing verdict |
+
+The examples are explanatory, not reported live results. The offline demo is a non-gold contrastive fixture, with placeholder RTL text. Never measure accuracy from canned fixture verdicts.
+
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant T as TheoVerify
+    participant P as Explicit verifier
+    participant R as Reviewer
+    C->>T: Versioned request and hashes
+    T->>T: Validate and build bidirectional evidence jobs
+    alt Authorized live mode
+        T->>P: Claim and exact evidence only
+        P-->>T: Verdict and attributed evidence IDs
+        T->>T: Validate returned model, rubric and evidence
+    else Offline or unavailable
+        T->>T: Record diagnostics, fixture or abstention
+    end
+    T-->>C: Draft report and provenance
+    R->>R: Independently inspect source and target
+    R-->>C: Separate review record
+```
+
+## Reproduce the offline walkthrough
+
+Node 22+. No provider calls, credentials or network required for this workflow.
+
+```sh
+npm ci
+npm run check
+mkdir -p reports/private
+npm run fidelity:demo -- reports/private/fidelity-demo
+```
+
+Open the generated `report.html` locally. Use a new output directory; reports contain raw input text and must remain private. The local renderer checks consistency and provenance, not authenticity or human agreement. See [translation fidelity runbook](docs/TRANSLATION_FIDELITY.md), [offline regression cases](test/translation-fidelity.test.mjs), and [paste evidence verification](docs/PASTE_VERIFICATION.md).
+
+For a deeper engineering discussion, start with `jobsFor` in the contract and `normalizeResult` in the verifier, then inspect [provider-neutral shadow comparison](src/translation-fidelity/shadow-comparison.mjs). The live Jev path is implemented, but requires explicit authorization, pinned build, spend limits and approved recipients; no live evaluation result is implied. A representative benchmark must use independent labels, held-out paraphrase families and report false acceptance, false rejection, abstention, latency and actual costs. This is separate from the atlas and confessional alignment workflows.
+
+
+
 ## Theological evidence map
 
 Explore a question, compare two source-linked propositions, inspect the interpretive limits, and export a discussion brief:
@@ -67,7 +154,7 @@ Inspect candidate segments with `npm run intake`, then explicitly select a versi
 
 ## Independent development
 
-The initial ontology and datasets are produced independently from TheoCompass and other theological quizzes; their scoring matrices, question banks and proprietary theological classifications are not incorporated. `jev-ground` is a possible future provider-independent evidence-verification integration—not an authoritative source of doctrine.
+The initial ontology and datasets are produced independently from TheoCompass and other theological quizzes; their scoring matrices, question banks and proprietary theological classifications are not incorporated. The translation-fidelity bridge includes an explicitly authorized, pinned `jev-ground` integration—not an authoritative source of doctrine. See the fidelity runbook above.
 
 This repository is publicly viewable; no open-source license has been selected. Public visibility does not itself grant additional reuse or redistribution rights.
 

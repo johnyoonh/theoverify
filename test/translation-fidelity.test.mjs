@@ -4,9 +4,12 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { attestationMessage, humanReviewOverlay, REVIEW_SCHEMA } from '../src/translation-fidelity/human-review.mjs';
+import { digest } from '../src/translation-fidelity/contract.mjs';
 import { demoRequest, fixtureVerifier } from '../src/translation-fidelity/fixture.mjs';
 import { validateRequest, textHashes, span, jobsFor, hash } from '../src/translation-fidelity/contract.mjs';
-import { createReport, verifyJobs, fixtureProvenance, liveProvenance } from '../src/translation-fidelity/verify.mjs';
+import { createReport, verifyJobs, fixtureProvenance, liveProvenance, normalizeResult } from '../src/translation-fidelity/verify.mjs';
 import { createLiveSession } from '../src/translation-fidelity/live.mjs';
 import { validateReport, portableHtml } from '../src/translation-fidelity/report.mjs';
 
@@ -90,12 +93,14 @@ test('mock, cache hit or model mismatch cannot be normalized as live',async()=>{
     provider:'jev',model:provenance.model,rubricFingerprint:provenance.rubric_fingerprint};
   for(const result of [{...good,provider:'fixture'},{...good,cacheHit:true},{...good,model:'jev-latest'},
     {...good,rubricFingerprint:hash('other')}]) {
-    const [f]=await verifyJobs([job],{async verify(){return result}},'live',provenance);
-    assert.equal(f.verdict,null);assert.equal(f.execution,'unavailable');
+    assert.throws(()=>normalizeResult(job,result,'live',provenance));
   }
-  // Contract-shape test only: this is an injected fake, NOT a live test.
-  const [f]=await verifyJobs([job],{async verify(){return good}},'live',provenance);
-  assert.equal(f.verdict,'supported');
+  // Pure contract-shape validation is not live execution.
+  assert.equal(normalizeResult(job,good,'live',provenance).verdict,'supported');
+  const fakeVerifier={async verify(){return good}};
+  const [f]=await verifyJobs([job],fakeVerifier,'live',provenance);
+  assert.equal(f.execution,'unavailable');assert.equal(f.verdict,null);
+  await assert.rejects(createReport(one(),{liveSession:{verifier:fakeVerifier,provenance}}));
 });
 test('unsupported locale and missing input abstain without calling provider',async()=>{
   const r=one();r.locale='ps-PK';
@@ -150,4 +155,34 @@ test('CLI runs without keys, exports private outputs and builds portable report'
     assert.throws(()=>execFileSync(process.execPath,['src/translation-fidelity/cli.mjs','--input',report,'--output',join(dir,'invalid.json')],
       {stdio:'ignore'}));
   } finally {await rm(dir,{recursive:true,force:true});}
+});
+
+test('signed review overlay: two distinct trusted human roles, bound to report; fixture keys only',async()=>{
+  const r=await createReport(one(),{fixtureVerifier});
+  const reviewers=[], signatures=[];
+  for(const role of ['native','theology']) {
+    const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+    const reviewer_id='TEST_'+role;
+    reviewers.push({reviewer_id,role,qualification:'synthetic test key; not a human signoff',
+      public_key_pem:publicKey.export({type:'spki',format:'pem'}),editor_verified:true});
+    const a={report_hash:digest(r),segment_id:r.segments[0].segment_id,role,reviewer_id,
+      reviewed_on:'2026-12-15',source_checked:true,decision:'reviewed'};
+    signatures.push({...a,signature:sign(null,attestationMessage(a),privateKey).toString('base64')});
+  }
+  const trust={schema_version:REVIEW_SCHEMA,reviewers};
+  const partial={schema_version:REVIEW_SCHEMA,attestations:signatures.slice(0,1)};
+  assert.equal(humanReviewOverlay(r,{trust,attestations:partial})[r.segments[0].segment_id].status,'draft_unreviewed');
+  const attestations={schema_version:REVIEW_SCHEMA,attestations:signatures};
+  assert.equal(humanReviewOverlay(r,{trust,attestations})[r.segments[0].segment_id].status,'reviewed');
+  const html=portableHtml(r,{trust,attestations});
+  assert.ok(html.includes('"status":"reviewed"'));
+  assert.doesNotMatch(html,/TEST_native|TEST_theology|BEGIN PUBLIC KEY/);
+  assert.equal(r.segments[0].review.status,'draft_unreviewed');
+  assert.equal(r.release_blocked,true);
+  const changed=await createReport(change(one(),{target:'changed'}),{fixtureVerifier});
+  assert.throws(()=>portableHtml(changed,{trust,attestations}));
+  const forged=structuredClone(attestations);forged.attestations[0].signature=signatures[1].signature;
+  assert.throws(()=>portableHtml(r,{trust,attestations:forged}));
+  const duplicate=structuredClone(trust);duplicate.reviewers[1].public_key_pem=duplicate.reviewers[0].public_key_pem;
+  assert.throws(()=>portableHtml(r,{trust:duplicate,attestations}));
 });

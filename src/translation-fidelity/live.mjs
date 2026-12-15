@@ -5,6 +5,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { JEV_REVISION, hash, digest, invariant } from './contract.mjs';
 import { liveProvenance } from './verify.mjs';
 
+// Only the actual factory can register a live session; injected test verifiers
+// cannot acquire a live label through the report or execution entry point.
+const sessions = new WeakSet();
+export const isLiveSession = session => sessions.has(session);
 const defaultDir = fileURLToPath(new URL('../../../jev-ground/', import.meta.url));
 const numeric = (env, name) => {
   invariant(typeof env[name] === 'string' && env[name].trim() !== '' &&
@@ -59,5 +63,7 @@ export async function createLiveSession({ env = process.env, maxRequests, live, 
       budget.reserve({ estimatedTokens, estimatedCostUsd: estimatedTokens * usdPer1000 / 1000 });
     }
   });
-  return { verifier, provenance, budget };
+  const session = Object.freeze({ verifier, provenance: Object.freeze(provenance), budget });
+  sessions.add(session);
+  return session;
 }

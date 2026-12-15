@@ -2,6 +2,7 @@ import { SCHEMA, METHOD, JEV_REVISION, digest, hash, isHash, invariant, isObject
   validateRequest, jobsFor, review, verifierInput } from './contract.mjs';
 import { localChecks } from './local.mjs';
 import { normalizeResult, fixtureProvenance, liveProvenance } from './verify.mjs';
+import { humanReviewOverlay } from './human-review.mjs';
 
 const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 const keys = (obj, names) => isObject(obj) && Object.keys(obj).length === names.length &&
@@ -69,7 +70,7 @@ export function validateReport(r) {
 function render() {
   'use strict';
   const root = document.getElementById('report');
-  const data = JSON.parse(document.getElementById('report-data').textContent);
+  const { report: data, reviewOverlay } = JSON.parse(document.getElementById('report-data').textContent);
   function element(tag,text,parent,cls) {
     const el = document.createElement(tag);
     if (text !== undefined) el.textContent = text;
@@ -99,7 +100,7 @@ function render() {
       ' | build checkpoint: '+(p.checkpoint_fingerprint ?? '—')+' | dependency revision: '+(p.dependency_revision ?? '—'),root,'mono');
   }
   element('p','Provider provenance is recorded, not cryptographically authenticated by this offline viewer. Mock fixtures are not gold or live observations.',root,'notice');
-  element('p','Human review: draft_unreviewed · native and theological review pending. reviewed requires independent qualified hash-bound human checks; this viewer cannot promote status. Release blocked.',root,'notice');
+  element('p','Human review: draft_unreviewed until independent native and theological checks. reviewed requires two editor-trusted, signed, hash-bound attestations. This viewer does not authenticate human qualifications or grant release approval. Release blocked.',root,'notice');
   const nav=element('nav',undefined,root);
   const label=element('label','Jump to segment ',nav);
   const select=element('select',undefined,label);
@@ -107,12 +108,14 @@ function render() {
   const articles=[];
   for(let i=0;i<data.segments.length;i++) {
     const row=data.segments[i],s=data.request.segments[i];
+    const human=Object.hasOwn(reviewOverlay,s.segment_id)?reviewOverlay[s.segment_id]:row.review;
     const opt=element('option',s.segment_id+' · '+s.control,select); opt.value=String(i);
     const article=element('article',undefined,sections); articles.push(article);
     element('h2',s.segment_id+' · '+s.start_ms+'–'+s.end_ms+' ms',article);
     element('p',s.control==='injected_fault'?'DELIBERATELY INJECTED FAULT — not actual translation output':
       s.control==='faithful_control'?'Faithful control (non-gold)':'Actual input — not reviewed',article,'notice');
-    element('p','Rights: '+data.request.rights+' | '+row.review.status+' | Release blocked',article);
+    element('p','Rights: '+data.request.rights+' | Human review: '+human.status+' | Native: '+human.native+
+      ' | Theology: '+human.theology+' | Release blocked',article);
     const textGrid=element('div',undefined,article,'columns');
     const source=element('section',undefined,textGrid); field('Source English',s.source,source);
     const target=element('section',undefined,textGrid); const targetLabel=element('strong','Target '+data.request.locale,target);
@@ -146,7 +149,7 @@ function render() {
       for(const x of f.evidence) showSpan(box,'Supplied evidence '+x.id+' ('+x.field+')',x);
       element('p',f.uncertainty,box);
       element('p',f.probabilities===null?'Probabilities not supplied':Object.entries(f.probabilities).map(([k,v])=>k+': '+v).join(' | '),box);
-      element('p','Provider confidence: '+(f.confidence??'not supplied')+' | '+f.review.status,box);
+      element('p','Provider confidence: '+(f.confidence??'not supplied')+' | Automated finding: '+f.review.status+' | Human review: '+human.status,box);
       element('p','Request: '+f.request_hash+' | Response: '+(f.response_hash??'none'),box,'mono');
     }
     element('p','Confessional comparison: not assessed (separate from translation fidelity).',article);
@@ -158,9 +161,10 @@ function render() {
     element('p','Preview cleared. Close the tab and remove any explicitly saved report file as needed.',root); });
 }
 const CSS = 'body{font:16px/1.55 system-ui,sans-serif;background:#f5f6f8;color:#202938;margin:0}main{max-width:1100px;margin:auto;padding:24px}h1,h2,h3{line-height:1.25}article{background:white;border:1px solid #cbd5e1;border-radius:12px;margin:20px 0;padding:20px;scroll-margin-top:16px}nav{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.columns,.comparison{display:grid;gap:16px}.columns{grid-template-columns:repeat(3,minmax(0,1fr))}.comparison{grid-template-columns:repeat(2,minmax(0,1fr))}.columns section,.comparison section{background:#f8fafc;border:1px solid #dce2ea;border-radius:8px;padding:14px;min-width:0}.notice{border-left:4px solid #64748b;padding:8px 12px;background:#e8edf3}.finding{background:white;border:1px solid #dce2ea;border-radius:6px;padding:12px;margin:12px 0}.value,.excerpt{white-space:pre-wrap;overflow-wrap:anywhere}.excerpt{background:#eef2f6;padding:8px}.mono{font:12px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}.verdict{font-weight:700}.supported{color:#166534}.contradicted{color:#991b1b}.insufficient,.unavailable{color:#854d0e}button,select{font:inherit;padding:6px} @media(max-width:760px){.columns,.comparison{grid-template-columns:1fr}}';
-export function portableHtml(report) {
+export function portableHtml(report, reviewInputs) {
   validateReport(report);
-  const payload = JSON.stringify(report).replace(/[<>&\u2028\u2029]/gu, c =>
+  const reviewOverlay=humanReviewOverlay(report,reviewInputs);
+  const payload = JSON.stringify({report,reviewOverlay}).replace(/[<>&\u2028\u2029]/gu, c =>
     '\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
   const script = '('+render.toString()+')();';
   const scriptHash = Buffer.from(hash(script),'hex').toString('base64');

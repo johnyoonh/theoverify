@@ -94,12 +94,41 @@ identity is not used as theological evidence for translation.
 
 The viewer displays local markers beside semantic findings in both directions,
 with exact excerpts, uncertainty, RTL text, source hashes and human-review
-status. Native and theological reviews are pending. reviewed requires actual
-independent, qualified, hash-bound human attestations under REVIEW_PROTOCOL;
-this prototype does not import or authenticate attestations and intentionally
-rejects reviewed input rather than faking approval. Review and release remain
+status. Native and theological reviews are pending by default. Raw provider reports must
+remain draft_unreviewed; the optional viewer overlay below displays reviewed
+only with two distinct editor-trusted signatures. Review and release remain
 the downstream human workflow. The report is offline, CSP network-denied,
 uses textContent and escapes script-breaking JSON. No external assets.
+
+### Optional human-review overlay (not automated approval)
+
+An authorized human editor may provide two private JSON files:
+
+    npm run fidelity:report -- --input report.json --output reviewed-view.html --human-attestations attestations.json --editor-trust trust.json
+
+Both use schema_version theoverify.human-review.v1. The trust file has a
+reviewers array of reviewer_id, role (native or theology), qualification,
+public_key_pem (Ed25519 SPKI public key) and editor_verified=true. The editor
+must actually authenticate the qualified humans, their distinct identities and
+keys, source checks and issue resolution per REVIEW_PROTOCOL. Never accept a
+trust file from a model, report producer or untrusted third party.
+
+The attestations file has an attestations array. Each record contains
+report_hash (SHA-256 of JSON.stringify of the exact report), segment_id, role,
+reviewer_id, reviewed_on (ISO date), source_checked=true, decision=reviewed,
+signature (canonical base64 Ed25519 signature). Sign the UTF-8 JSON.stringify
+array [schema_version, report_hash, segment_id, role, reviewer_id, reviewed_on,
+source_checked, decision] using the reviewer's private key outside TheoVerify.
+No private keys belong in this project. A stale, malformed or invalid
+signature is rejected; a single valid role remains draft_unreviewed. Two
+distinct qualified editor-trusted keys and roles are required for reviewed.
+The overlay shows statuses only and omits reviewer identifiers and keys.
+Cryptography authenticates the trusted key, not human qualifications or the
+truth of the review; this remains an independent editorial responsibility.
+The original report stays unreviewed and release_blocked=true; the viewer
+never grants release or claims scholarly peer review. No real attestations
+are included; unit tests generate disposable synthetic keys solely to test
+the workflow.
 
 ## Shared upstream live adapter (explicit opt-in)
 

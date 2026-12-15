@@ -1,6 +1,7 @@
 import { SCHEMA, METHOD, JEV_REVISION, VERDICTS, hash, digest, isHash, isObject,
   invariant, validateRequest, review, jobsFor, verifierInput } from './contract.mjs';
 import { localChecks } from './local.mjs';
+import { isLiveSession } from './live.mjs';
 
 const probability = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 1;
 export function normalizeResult(job, result, mode, provenance) {
@@ -40,10 +41,12 @@ const unavailable = (job, reason) => ({ ...job, execution: 'unavailable', verdic
   uncertainty: reason, review: review(), request_hash: digest(verifierInput(job)), response_hash: null });
 
 /** Provider-independent Verifier / optional BatchVerifier contract from jev-ground. */
-export async function verifyJobs(jobs, verifier, mode, provenance) {
+export async function verifyJobs(jobs, verifier, mode, provenance, liveSession) {
   const inputs = jobs.map(verifierInput);
   try {
     invariant(typeof verifier?.verify === 'function', 'missing verifier');
+    if (mode === 'live') invariant(isLiveSession(liveSession) && liveSession.verifier === verifier &&
+      liveSession.provenance === provenance, 'unregistered live session');
     const results = typeof verifier.verifyMany === 'function'
       ? await verifier.verifyMany(inputs) : await Promise.all(inputs.map(i => verifier.verify(i)));
     invariant(Array.isArray(results) && results.length === jobs.length, 'wrong result count');
@@ -72,6 +75,7 @@ export async function createReport(request, { fixtureVerifier, liveSession, bloc
   sourceRegistryVersion = 'not_assessed', sourceRegistryFingerprint = null } = {}) {
   validateRequest(request);
   invariant(!(fixtureVerifier && liveSession), 'cannot mix fixture and live');
+  invariant(!liveSession || isLiveSession(liveSession), 'unregistered live session');
   const mode = liveSession ? 'live' : fixtureVerifier ? 'offline_fixture' : blocked ? 'unavailable' : 'not_requested';
   const provenance = liveSession?.provenance ?? (fixtureVerifier ? fixtureProvenance() : null);
   const verifier = liveSession?.verifier ?? fixtureVerifier;
@@ -85,7 +89,7 @@ export async function createReport(request, { fixtureVerifier, liveSession, bloc
       // Only identical evidence is batched. Never union opposite directions.
       for (const direction of ['source_to_back', 'back_to_source']) {
         const group = jobs.filter(j => j.direction === direction);
-        if (group.length) semantic.push(...(verifier ? await verifyJobs(group, verifier, mode, provenance)
+        if (group.length) semantic.push(...(verifier ? await verifyJobs(group, verifier, mode, provenance, liveSession)
           : group.map(j => unavailable(j, 'Live execution blocked; no semantic verdict.'))));
       }
     }

@@ -4,7 +4,7 @@ const RULES = [
   ['NEGATION_CHANGED', 'critical', /\b(?:not|no|never|neither|nor|without|cannot)\b|n['’]t\b/giu],
   ['ACTOR_OR_FATHER_SON_CHANGED', 'critical', /\b(?:Father|Son|Jesus|Christ|God|Holy Spirit)\b/giu],
   ['MODALITY_CHANGED', 'warning', /\b(?:must|may|might|should|will|can|could)\b/giu],
-  ['QUOTATION_OR_ATTRIBUTION_CHANGED', 'critical', /["“”‘’]|\b(?:[A-Z][a-z]+ (?:says?|said|teaches?|taught|claims?|denies?|denied))\b/gu],
+  ['QUOTATION_OR_ATTRIBUTION_CHANGED', 'critical', /["“”‘’]|\b(?:(?:[A-Za-z]+\s+){1,2}(?:says?|said|teaches?|taught|claims?|denies?|denied))\b/giu],
   ['SCRIPTURE_REFERENCE_CHANGED', 'critical', /\b(?:[1-3]\s+)?[A-Za-z]+\s+\d+:\d+(?:[-–]\d+)?\b/gu],
   ['GRACE_WORKS_CHANGED', 'warning', /\b(?:grace|works)\b/giu],
   ['CRUCIFIXION_CHANGED', 'critical', /\b(?:crucif\w*|cross)\b/giu],

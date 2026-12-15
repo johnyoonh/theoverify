@@ -22,7 +22,7 @@ try {
     const jobs = claims.map((claim,i) => ({ direction: 'back_to_source', claim_id: 'control:' + i,
       claim_field: 'back_translation', claim: span(claim), evidence, extraction: 'synthetic_non_gold_control' }));
     const start = performance.now();
-    const results = await verifyJobs(jobs, session.verifier, 'live', session.provenance);
+    const results = await verifyJobs(jobs, session.verifier, 'live', session.provenance, session);
     const attempts = session.budget.snapshot.requestsReserved;
     const passed = attempts === 1 && results.every(r => r.execution === 'live' &&
       r.attributed_evidence.some(e => e.id === 'e0')) &&

@@ -23,6 +23,7 @@
     "fidelity": "node src/translation-fidelity/cli.mjs",
     "fidelity:report": "node src/translation-fidelity/report-cli.mjs",
     "fidelity:demo": "node src/translation-fidelity/demo.mjs",
-    "fidelity:live-smoke": "node src/translation-fidelity/live-smoke.mjs"
+    "fidelity:live-smoke": "node src/translation-fidelity/live-smoke.mjs",
+    "paste:verify": "node src/paste-verification/cli.mjs"
   }
 }

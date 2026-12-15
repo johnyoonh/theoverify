@@ -46,6 +46,10 @@ Node.js 22+; no runtime dependencies.
 
 Assessment output retains source version, article locator, draft/review state and four possible per-claim outcomes: aligned, conflicts, uncertain, not_assessed. Empty or missing answers never become agreement.
 
+## Paste evidence verification (local research draft)
+
+Inspect candidate segments with `npm run intake`, then explicitly select a versioned confession claim in a local request and run `npm run paste:verify -- request.json`. The default is an offline non-gold mock; an explicitly confirmed portable report displays both paste and confession citations. Missing licensed passages or human-reviewed source/scope records remain uncertain or not assessed. Optional live Jev is separately authorized and budgeted. See [paste verification workflow](docs/PASTE_VERIFICATION.md). The intake preview remains local-only and unchanged.
+
 ## Sources
 
 - [Official Baptist Faith and Message 2000](https://bfm.sbc.net/bfm2000/) — canonical document, with Article VI amended June 14, 2023.

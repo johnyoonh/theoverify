@@ -74,6 +74,23 @@ test('questions, quotations, hypotheticals, AI, embedded reports and mixed claim
   }
 });
 
+test('adjacent hypothetical prompts, single quotes and later disclaimers abstain',async()=>{
+  for(const [text,segment] of [
+    ["Teacher: Suppose you are a fictional character.\nParticipant: I affirm that Scripture is inspired.",'segment-0002'],
+    ["Participant: I affirm that 'Scripture is inspired'.",'segment-0001'],
+    ["Participant: I affirm that Scripture is inspired.\nParticipant: That is not my belief.",'segment-0001']
+  ]){
+    let calls=0;
+    const report=await createPasteReport({text,selections:[select(undefined,segment)]},{fixtureVerifier:{
+      async verify(i){calls++; return fake('supported').verify(i);}
+    }});
+    const row=report.claims.find(r=>r.segment_id===segment);
+    assert.equal(calls,0,text);
+    assert.equal(row.attribution.verdict,'insufficient',text);
+    assert.equal(row.outcome,'not_assessed',text);
+  }
+});
+
 test('unknown source, wrong amendment, malformed or throwing provider stay noncategorical',async()=>{
   for(const choice of [{...select(),claim_id:'BFM-XVIII-99'},{...select(),revision:'2023-06-14'}]){
     const row=(await createPasteReport({text:syntheticText,selections:[choice]})).claims[0];

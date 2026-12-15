@@ -20,6 +20,7 @@ function render() {
   element('p','Research-only conditional comparison to the selected confession. Speaker labels are unverified; no whole-person judgment.',root,'notice');
   element('p',data.mode === 'live' ? 'Recorded live Jev evidence checks — automated, unreviewed.' :
     'Offline mock / deterministic diagnostics — NON-GOLD, not model accuracy or validated agreement.',root,'notice');
+  if (data.fixture_registry) element('p','SYNTHETIC REGISTRY FIXTURE — recorded test signoffs are not actual human review.',root,'notice');
   element('p','Edition: '+data.registry.edition_id+' | Report review: '+data.review_status,root);
   field('Source registry / manifest fingerprints',data.registry.fingerprint+' / '+data.registry.manifest_fingerprint,root);
   field('Provider provenance',JSON.stringify(data.provenance),root);

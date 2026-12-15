@@ -47,12 +47,19 @@ function candidateGate(text, segment, line, sameLineCount) {
       segment.compound_or_qualified || sameLineCount !== 1)
     return { reason: 'NON_ASSERTION_OR_AMBIGUOUS_CANDIDATE' };
   const prior = text.slice(0,line.start);
+  // Adjacent prompts or later disclaimers can change the apparent stance.
+  // Treat them as ambiguous rather than sending a decontextualized assertion.
+  const previous = prior.split(/\r\n|\r|\n/u).map(s=>s.trim()).filter(Boolean).at(-1) ?? '';
+  const next = text.slice(line.end).split(/\r\n|\r|\n/u).map(s=>s.trim()).filter(Boolean)[0] ?? '';
+  const contextMarker = /\b(?:suppose|imagine|hypothetical(?:ly)?|role[- ]?play|fictional|repeat after me|read aloud|quot(?:e|ed|ing|ation)|not (?:my|our) (?:belief|view|position)|playing devil['’]s advocate|for (?:an|the) example)\b/iu;
+  if (contextMarker.test(previous) || contextMarker.test(next) || contextMarker.test(line.text))
+    return { reason: 'QUOTATION_OR_CONTEXT_AMBIGUITY' };
   const straight = (prior.match(/"/gu) ?? []).length;
   const opens = (prior.match(/[“‘「『]/gu) ?? []).length;
   const closes = (prior.match(/[”’」』]/gu) ?? []).length;
   if (straight % 2 || opens > closes || (prior.match(/^\s*[\x60~]{3}/gmu) ?? []).length % 2 ||
       /(?:^|\n)\s*(?:>|if\b|suppose\b|imagine\b|what if\b|hypothetically\b)[^\r\n]*$/iu.test(prior.trimEnd()) ||
-      /["“”‘’「」『』\x60<>?？]|\b(?:if|unless|suppose|imagine|assuming|hypothetical(?:ly)?|according to|said|says|quoted?|reported|would|could|might|pretend|for example|as an example|not my belief)\b/iu.test(line.text))
+      /["'“”‘’「」『』\x60<>?？]|\b(?:if|unless|suppose|imagine|assuming|hypothetical(?:ly)?|according to|said|says|quoted?|reported|would|could|might|pretend|for example|as an example|not my belief)\b/iu.test(line.text))
     return { reason: 'QUOTATION_OR_CONTEXT_AMBIGUITY' };
   const m = segment.text.match(/^(?:I|we)\s+(?:believe|affirm|confess|hold|am convinced|are convinced)\s+(?:that\s+)?(.+?)[.!]?$/iu);
   if (!m || /^(?:he|she|they|it|this|that|these|those|we|i|you)\b/iu.test(m[1]))
@@ -212,7 +219,7 @@ export async function createPasteReport({ text, sourceType = 'other', selections
     });
   }
 
-  return { schema_version: SCHEMA, mode, synthetic_non_gold: mode === 'offline_fixture',
+  return { schema_version: SCHEMA, mode, offline_non_gold: mode === 'offline_fixture',
     fixture_registry: Boolean(fixtureRegistry), source_type: parsed.source_type,
     input_length: parsed.input_length, line_count: parsed.line_count,
     registry: { edition_id: registry.registry_id, fingerprint, manifest_fingerprint: digest(manifest) },

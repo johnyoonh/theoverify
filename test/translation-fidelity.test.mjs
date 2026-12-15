@@ -8,10 +8,10 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { attestationMessage, humanReviewOverlay, REVIEW_SCHEMA } from '../src/translation-fidelity/human-review.mjs';
 import { digest } from '../src/translation-fidelity/contract.mjs';
 import { demoRequest, fixtureVerifier } from '../src/translation-fidelity/fixture.mjs';
-import { validateRequest, textHashes, span, jobsFor, hash } from '../src/translation-fidelity/contract.mjs';
+import { JEV_REVISION, validateRequest, textHashes, span, jobsFor, hash } from '../src/translation-fidelity/contract.mjs';
 import { createReport, verifyJobs, fixtureProvenance, liveProvenance, normalizeResult } from '../src/translation-fidelity/verify.mjs';
 import { createLiveSession } from '../src/translation-fidelity/live.mjs';
-import { PROVIDERS, SMOKE_CAPS, CallBudget, createJsonChatVerifier } from '../src/translation-fidelity/providers.mjs';
+import { PROVIDERS, SMOKE_CAPS } from '../src/translation-fidelity/providers.mjs';
 import { validateReport, portableHtml } from '../src/translation-fidelity/report.mjs';
 
 const one = () => { const r=demoRequest(); r.segments=r.segments.slice(0,1); return r; };
@@ -191,111 +191,165 @@ test('signed review overlay: two distinct trusted human roles, bound to report; 
 test('provider registry, code-defined pricing, and smoke caps are frozen',()=>{
   assert.ok(Object.isFrozen(PROVIDERS));
   assert.ok(Object.isFrozen(SMOKE_CAPS));
-  assert.equal(SMOKE_CAPS.maxRequests,1);
+  assert.equal(SMOKE_CAPS.maxRequestsByProvider.liquid,2);
+  assert.equal(SMOKE_CAPS.maxRequestsByProvider.gemini,2);
+  assert.equal(SMOKE_CAPS.maxRequestsByProvider.openai,2);
+  assert.equal(SMOKE_CAPS.maxRequestsByProvider.jev,1);
   assert.equal(SMOKE_CAPS.maxEstimatedTokens,20_000);
   assert.equal(SMOKE_CAPS.maxEstimatedCostUsd,0.01);
   assert.deepEqual(SMOKE_CAPS.allowedRights,['synthetic_non_gold']);
-  assert.equal(PROVIDERS.jev.apiKeyEnv,'TYPESAFE_API_KEY');
   assert.equal(PROVIDERS.liquid.apiKeyEnv,'LIQUID_API_KEY_JEVGROUND');
   assert.equal(PROVIDERS.liquid.defaultModel,'d1.3-ultra');
-  assert.equal(PROVIDERS.liquid.usdPer1000EstimatedTokens,0.000042);
-  assert.equal(PROVIDERS.openai.apiKeyEnv,'OPENAI_API_KEY_JEVGROUND');
-  assert.equal(PROVIDERS.openai.usdPer1000EstimatedTokens,0.0001);
+  assert.equal(PROVIDERS.liquid.endpoint,'https://api.liquid.ai/decisions/v1/systemone');
+  assert.equal(PROVIDERS.liquid.usdPerMillionEstimatedTokens,0.042);
   assert.equal(PROVIDERS.gemini.apiKeyEnv,'GEMINI_API_KEY_JEVGROUND');
-  assert.equal(PROVIDERS.gemini.usdPer1000EstimatedTokens,0.0001);
+  assert.equal(PROVIDERS.gemini.defaultModel,'gemini-decision-1');
+  assert.equal(PROVIDERS.gemini.endpoint,'https://generativelanguage.googleapis.com/v1beta/decisions');
+  assert.equal(PROVIDERS.gemini.usdPerMillionEstimatedTokens,0.10);
+  assert.equal(PROVIDERS.openai.apiKeyEnv,'OPENAI_API_KEY_JEVGROUND');
+  assert.equal(PROVIDERS.openai.defaultModel,'gpt-6-luna');
+  assert.equal(PROVIDERS.openai.endpoint,'https://api.openai.com/v1/decisions');
+  assert.equal(PROVIDERS.openai.usdPerMillionEstimatedTokens,0.10);
+  assert.equal(PROVIDERS.jev.apiKeyEnv,'TYPESAFE_API_KEY');
   assert.throws(()=>{ SMOKE_CAPS.maxEstimatedCostUsd=99; });
-  assert.throws(()=>{ PROVIDERS.liquid.usdPer1000EstimatedTokens=0; });
+  assert.throws(()=>{ PROVIDERS.liquid.usdPerMillionEstimatedTokens=0; });
 });
 
-test('multi-provider live sessions run offline via mocked fetch, validate report, and render HTML',async()=>{
+function hostedTransport(provider, expectedModel, requests) {
+  return async (url, init) => {
+    const body = JSON.parse(init.body);
+    requests.push({ url, headers: init.headers, body });
+    const parsedState = JSON.parse(provider === 'liquid' ? body.state : body.input);
+    const verdict = parsedState.claim.includes('not condemn') ? 'supported' : 'contradicted';
+    const probs = verdict === 'supported'
+      ? { supported: 0.9, contradicted: 0.05, insufficient: 0.05 }
+      : { supported: 0.05, contradicted: 0.9, insufficient: 0.05 };
+    if (provider === 'openai') {
+      return {
+        ok: true,
+        async json() {
+          return {
+            model: expectedModel,
+            answers: [
+              {
+                name: 'factuality',
+                type: 'choice',
+                choice: verdict,
+                confidence: 0.9,
+                probabilities: Object.entries(probs).map(([value, probability]) => ({ value, probability })),
+              },
+              { name: 'ev_0', type: 'predicate', probability: 0.95 },
+            ],
+          };
+        },
+      };
+    }
+    if (provider === 'gemini') {
+      // Gemini Decisions envelope does not return model identity.
+      return {
+        ok: true,
+        async json() {
+          return {
+            answers: {
+              factuality: { type: 'choice', choice: verdict, confidence: 0.9, probabilities: probs },
+              ev_0: { type: 'noul', noul: 0.95 },
+            },
+          };
+        },
+      };
+    }
+    return {
+      ok: true,
+      async json() {
+        return {
+          model: expectedModel,
+          answers: {
+            factuality: { type: 'choice', choice: verdict, confidence: 0.9, probabilities: probs },
+            ev_0: { type: 'noul', noul: 0.95 },
+          },
+        };
+      },
+    };
+  };
+}
+
+test('hosted decision live sessions run offline via real jev-ground HostedDecisionVerifier transport',async()=>{
   const baseEnv={ THEOVERIFY_LIVE_AUTHORIZATION:'recipient-retention-spend-reviewed' };
   for (const [provider, envKey, expectedModel] of [
     ['liquid','LIQUID_API_KEY_JEVGROUND','d1.3-ultra'],
-    ['openai','OPENAI_API_KEY_JEVGROUND','gpt-6.1-terra'],
-    ['gemini','GEMINI_API_KEY_JEVGROUND','gemini-2.5-flash'],
+    ['gemini','GEMINI_API_KEY_JEVGROUND','gemini-decision-1'],
+    ['openai','OPENAI_API_KEY_JEVGROUND','gpt-6-luna'],
   ]) {
     const requests=[];
-    const fetchImpl=async (url, init)=>{
-      requests.push({ url, headers:init.headers, body:JSON.parse(init.body) });
-      const userPayload=JSON.parse(JSON.parse(init.body).messages[1].content);
-      const results=userPayload.items.map(item=>({
-        claim:item.claim,
-        verdict:item.claim.includes('not condemn')?'supported':'contradicted',
-        evidenceIds:['e0'],
-      }));
-      return { ok:true, async json(){ return { choices:[{ message:{ content:JSON.stringify({ results }) } }] }; } };
-    };
+    const transport=hostedTransport(provider, expectedModel, requests);
     const env={ ...baseEnv, [envKey]:'secret-test-key' };
-    const session=await createLiveSession({
-      env, provider, live:true, rights:'synthetic_non_gold', maxRequests:1, smoke:true, fetchImpl,
+    const smokeSession=await createLiveSession({
+      env, provider, live:true, rights:'synthetic_non_gold', maxRequests:2, smoke:true, transport,
     });
-    assert.equal(session.provenance.backend, provider);
-    assert.equal(session.provenance.model, expectedModel);
-    assert.equal(session.provenance.dependency_revision, null);
+    assert.equal(smokeSession.provenance.backend, provider);
+    assert.equal(smokeSession.provenance.model, expectedModel);
+    assert.equal(smokeSession.provenance.dependency_revision, JEV_REVISION);
 
-    const req=demoRequest();
-    req.segments=req.segments.slice(0,2);
-    // Single-direction batch for segment 0 only to keep total requests within smoke maxRequests=1
-    const jobs=jobsFor(req.segments[1]).filter(j=>j.direction==='back_to_source');
-    const results=await verifyJobs(jobs, session.verifier, 'live', session.provenance, session);
-    assert.equal(requests.length,1);
+    const smokeReport=await createReport(one(),{ liveSession:smokeSession });
+    assert.equal(smokeReport.semantic_mode,'live');
+    assert.equal(smokeReport.execution.attempts,2);
+    assert.equal(requests.length,2);
     assert.equal(requests[0].url, PROVIDERS[provider].endpoint);
-    assert.equal(requests[0].headers.Authorization, 'Bearer secret-test-key');
-    assert.equal(requests[0].body.store, provider==='openai'?false:undefined);
-    assert.equal(session.budget.snapshot.requestsReserved,1);
-    assert.equal(results[0].execution,'live');
-    assert.equal(results[0].verdict,'contradicted');
-
-    // Also verify full report + portableHtml for single-direction-free segment via createReport (non-smoke 2 attempts)
-    const twoReqSession=await createLiveSession({
-      env:{ ...env, JEV_MAX_ESTIMATED_USD:'0.05', JEV_MAX_ESTIMATED_TOKENS:'20000' },
-      provider, live:true, rights:'synthetic_non_gold', maxRequests:2, fetchImpl,
-    });
-    const oneSeg=one();
-    const report=await createReport(oneSeg,{ liveSession:twoReqSession });
-    assert.equal(report.semantic_mode,'live');
-    assert.equal(report.provenance.backend,provider);
-    assert.equal(report.execution.attempts,2);
-    assert.doesNotThrow(()=>validateReport(JSON.parse(JSON.stringify(report))));
-    const html=portableHtml(report);
+    if (provider === 'gemini') {
+      assert.equal(requests[0].headers['x-goog-api-key'], 'secret-test-key');
+      assert.equal(requests[0].headers.Authorization, undefined);
+      assert.ok('input' in requests[0].body && !('state' in requests[0].body));
+      assert.equal(requests[0].body.questions.ev_0.type, 'noul');
+    } else if (provider === 'openai') {
+      assert.equal(requests[0].headers.Authorization, 'Bearer secret-test-key');
+      assert.ok('input' in requests[0].body);
+      assert.ok(Array.isArray(requests[0].body.questions));
+      assert.equal(requests[0].body.questions[1].type, 'predicate');
+    } else {
+      assert.equal(requests[0].headers.Authorization, 'Bearer secret-test-key');
+      assert.ok('state' in requests[0].body && !('input' in requests[0].body));
+      assert.equal(requests[0].body.questions.ev_0.type, 'noul');
+    }
+    assert.equal(smokeReport.segments[0].semantic[0].execution,'live');
+    assert.equal(smokeReport.segments[0].semantic[0].verdict,'supported');
+    assert.equal(smokeReport.segments[0].semantic[0].confidence,0.9);
+    assert.doesNotThrow(()=>validateReport(JSON.parse(JSON.stringify(smokeReport))));
+    const html=portableHtml(smokeReport);
     assert.ok(html.includes('"backend":"'+provider+'"'));
     assert.ok(html.includes('Recorded live '));
     assert.doesNotMatch(html,/secret-test-key/);
   }
 });
 
-test('multi-provider smoke caps, model allowlist, budget, and fail-closed errors',async()=>{
+test('hosted decision smoke caps, model allowlist, budget, and fail-closed errors',async()=>{
   const env={
     THEOVERIFY_LIVE_AUTHORIZATION:'recipient-retention-spend-reviewed',
     LIQUID_API_KEY_JEVGROUND:'secret-liquid-key',
+    GEMINI_API_KEY_JEVGROUND:'secret-gemini-key',
     OPENAI_API_KEY_JEVGROUND:'secret-openai-key',
+    DECISION_PROVIDER:'liquid',
   };
-  await assert.rejects(createLiveSession({ env, provider:'liquid', live:true, rights:'original_cleared', maxRequests:1, smoke:true }));
-  await assert.rejects(createLiveSession({ env, provider:'liquid', live:true, rights:'synthetic_non_gold', maxRequests:2, smoke:true }));
-  await assert.rejects(createLiveSession({ env, provider:'liquid', model:'unpinned-model', live:true, rights:'synthetic_non_gold', maxRequests:1, smoke:true }));
-  await assert.rejects(createLiveSession({ env:{ ...env, LIQUID_API_KEY_JEVGROUND:'' }, provider:'liquid', live:true, rights:'synthetic_non_gold', maxRequests:1, smoke:true }));
-  await assert.rejects(createLiveSession({ env:{ LIQUID_API_KEY_JEVGROUND:'k' }, provider:'liquid', live:true, rights:'synthetic_non_gold', maxRequests:1, smoke:true }));
+  // Reject non-synthetic rights in smoke mode, excessive smoke requests, unlisted models, missing keys/auth
+  await assert.rejects(createLiveSession({ env, provider:'liquid', live:true, rights:'original_cleared', maxRequests:2, smoke:true }));
+  await assert.rejects(createLiveSession({ env, provider:'liquid', live:true, rights:'synthetic_non_gold', maxRequests:3, smoke:true }));
+  await assert.rejects(createLiveSession({ env, provider:'liquid', model:'d1.2', live:true, rights:'synthetic_non_gold', maxRequests:2, smoke:true }));
+  await assert.rejects(createLiveSession({ env, provider:'openai', model:'gpt-4o-mini', live:true, rights:'synthetic_non_gold', maxRequests:2, smoke:true }));
+  await assert.rejects(createLiveSession({ env:{ ...env, GEMINI_API_KEY_JEVGROUND:'' }, provider:'gemini', live:true, rights:'synthetic_non_gold', maxRequests:2, smoke:true }));
+  await assert.rejects(createLiveSession({ env:{ LIQUID_API_KEY_JEVGROUND:'k' }, provider:'liquid', live:true, rights:'synthetic_non_gold', maxRequests:2, smoke:true }));
 
-  const budget=new CallBudget({ maxRequests:1, maxEstimatedCostUsd:0.01, maxEstimatedTokens:20_000 });
-  assert.throws(()=>budget.reserve({ estimatedTokens:20_001, estimatedCostUsd:0.001 }));
-  assert.throws(()=>budget.reserve({ estimatedTokens:100, estimatedCostUsd:0.011 }));
-  assert.equal(budget.snapshot.requestsReserved,0);
-
-  const job=jobsFor(one().segments[0])[0];
-  const badJsonVerifier=createJsonChatVerifier({
-    provider:'openai', model:'gpt-6.1-terra', apiKey:'secret-openai-key',
-    fetchImpl:async ()=>({ ok:true, async json(){ return { choices:[{ message:{ content:'not-json' } }] }; } }),
+  // Malformed provider response and HTTP errors fail closed without leaking secrets
+  const badSession=await createLiveSession({
+    env, provider:'openai', live:true, rights:'synthetic_non_gold', maxRequests:2, smoke:true,
+    transport:async ()=>({ ok:true, async json(){ return { model:'gpt-6-luna', answers:[] }; } }),
   });
-  const [f1]=await verifyJobs([job], badJsonVerifier, 'offline_fixture', fixtureProvenance());
-  assert.equal(f1.execution,'unavailable');
-  assert.equal(f1.verdict,null);
+  const badReport=await createReport(one(),{ liveSession:badSession });
+  assert.ok(badReport.segments[0].semantic.every(x=>x.execution==='unavailable' && x.verdict===null));
 
-  const httpErrorVerifier=createJsonChatVerifier({
-    provider:'openai', model:'gpt-6.1-terra', apiKey:'secret-openai-key',
-    fetchImpl:async ()=>{ throw new Error('Bearer secret-openai-key failed'); },
+  const errSession=await createLiveSession({
+    env, provider:'liquid', live:true, rights:'synthetic_non_gold', maxRequests:2, smoke:true,
+    transport:async ()=>{ throw new Error('Bearer secret-liquid-key failed'); },
   });
-  const [f2]=await verifyJobs([job], httpErrorVerifier, 'offline_fixture', fixtureProvenance());
-  assert.equal(f2.execution,'unavailable');
-  assert.equal(f2.verdict,null);
-  assert.doesNotMatch(JSON.stringify(f2),/secret-openai-key/);
+  const errReport=await createReport(one(),{ liveSession:errSession });
+  assert.ok(errReport.segments[0].semantic.every(x=>x.execution==='unavailable' && x.verdict===null));
+  assert.doesNotMatch(JSON.stringify(errReport),/secret-liquid-key/);
 });

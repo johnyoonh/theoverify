@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 export const SCHEMA = 'theoverify.translation-fidelity.v1';
 export const METHOD = 'local-lexical-v1';
-export const JEV_REVISION = 'e4c9494be6e7058218fe22c3d39c9e5eced8f6dc';
+export const JEV_REVISION = '6e7d386b767c6043f37b862b7e36d0fc9075acd2';
 export const MAX_BYTES = 1_000_000;
 export const MAX_TEXT = 6000;
 export const MAX_SEGMENTS = 30;

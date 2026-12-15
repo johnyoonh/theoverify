@@ -19,7 +19,10 @@ export function normalizeResult(job, result, mode, provenance) {
   invariant(result.confidence === undefined || probability(result.confidence), 'invalid confidence');
   if (mode === 'live') {
     const spec = resolveProviderSpec(provenance.backend, provenance.model);
-    invariant(result.provider === spec.id && result.cacheHit !== true && result.model === provenance.model &&
+    const modelOk = result.model === provenance.model ||
+      (spec.allowsUnreturnedModelIdentity && result.model === undefined &&
+        result.raw?.requestedModel === provenance.model && result.raw?.modelIdentity === 'not_returned');
+    invariant(result.provider === spec.id && result.cacheHit !== true && modelOk &&
       result.rubricFingerprint === provenance.rubric_fingerprint, 'unexpected live provider/model/rubric');
     if (spec.requiresProbabilities) {
       invariant(result.probabilities !== undefined && result.confidence !== undefined, 'missing Jev uncertainty');
@@ -73,7 +76,7 @@ export const liveProvenance = ({ backend = 'jev', model, rubricFingerprint, buil
   invariant(isHash(rubricFingerprint) && isHash(buildFingerprint), 'explicit pinned model and fingerprints required');
   return { backend: spec.id, model, model_fingerprint: hash(model),
     rubric_fingerprint: rubricFingerprint, checkpoint_fingerprint: buildFingerprint,
-    dependency_revision: spec.id === 'jev' ? JEV_REVISION : null };
+    dependency_revision: JEV_REVISION };
 };
 
 export async function createReport(request, { fixtureVerifier, liveSession, blocked = false,

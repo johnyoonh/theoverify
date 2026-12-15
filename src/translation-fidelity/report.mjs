@@ -23,7 +23,7 @@ export function validateReport(r) {
     const p = r.provenance;
     fail(isObject(p) && equal(p, liveProvenance({backend:p.backend, model:p.model,
       rubricFingerprint:p.rubric_fingerprint, buildFingerprint:p.checkpoint_fingerprint})) &&
-      p.dependency_revision === (p.backend === 'jev' ? JEV_REVISION : null));
+      p.dependency_revision === JEV_REVISION);
   } else fail(equal(r.provenance, mode === 'offline_fixture' ? fixtureProvenance() : null));
   fail(keys(r.execution,['attempts','latency_ms','actual_cost_usd']) &&
     Number.isSafeInteger(r.execution.attempts) && r.execution.attempts >= 0 && r.execution.attempts <= 60 &&

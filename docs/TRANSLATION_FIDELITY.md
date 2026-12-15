@@ -132,46 +132,54 @@ the workflow.
 
 ## Shared upstream live adapter (explicit opt-in)
 
-Pin: johnyoonh/jev-ground @ e4c9494be6e7058218fe22c3d39c9e5eced8f6dc
+Pin: johnyoonh/jev-ground @ 6e7d386b767c6043f37b862b7e36d0fc9075acd2
 (version 0.1.0). Use a separate sibling checkout, with its own pinned lockfile
 and build; no extra dependencies for offline TheoVerify. From the parent:
 
     git clone https://github.com/johnyoonh/jev-ground.git
     cd jev-ground
-    git checkout --detach e4c9494be6e7058218fe22c3d39c9e5eced8f6dc
+    git checkout --detach 6e7d386b767c6043f37b862b7e36d0fc9075acd2
     npm ci && npm test && npm run build
     cd ../theoverify
 
 Optionally set JEV_GROUND_DIR to the trusted local checkout. The loader checks
 the Git revision and tracked cleanliness, fingerprints the built dist files,
-then imports actual exports JevVerifier, JEV_RUBRIC_FINGERPRINT and
-ProviderCallBudget. No independent Jev SDK/client. The reviewed local build
-and runtime must be trusted; fingerprint is not a signature. The shared
+then imports actual exports HostedDecisionVerifier, JevVerifier,
+HOSTED_DECISION_RUBRIC_FINGERPRINT, JEV_RUBRIC_FINGERPRINT and
+ProviderCallBudget. No duplicate SDK/client. The reviewed local build and
+runtime must be trusted; fingerprint is not a signature. The shared
 Verifier.verify({claim,evidence}) and optional BatchVerifier.verifyMany
-interfaces are the injection seam; batches only group identical evidence.
-The provider's beforeRequest hook reserves each actual request, including
-chunking. SDK retries are disabled upstream. No retries/fallback here.
-The deadline gates new requests, not a guaranteed cancellation of in-flight IO.
+interfaces are the injection seam. HostedDecisionVerifier uses one request per
+claim (verdict + evidence attribution together), disables HTTP redirects,
+enforces payload size limits, and checks provider-specific response shapes.
 
-Before a live run: explicitly confirm data egress to the selected provider, its current
-retention policy (Liquid AI is Zero Data Retention; TypeSafe, OpenAI `store:false`, and
-Gemini free vs paid tiers have distinct retention rules), your right to send the exact
-minimum English excerpts, account available pinned model, price estimate, and actual
-account-side spend cap. Never send private media, personal identifiers, target text, raw
-IDs, or unrelated context. Authorization covers both directions when using the CLI.
+Before a live run: explicitly confirm data egress to the selected provider, its
+current retention policy (Liquid AI is marked ZDR; Gemini free tier and OpenAI
+Decisions have distinct retention and billing rules), your right to send the
+exact minimum English excerpts, account available pinned model, price estimate,
+and actual account-side spend cap. Never send private media, personal identifiers,
+target text, raw IDs, or unrelated context.
 
-Supported live providers (`src/translation-fidelity/providers.mjs` — endpoints and pricing
-table are frozen in code with source/date and cannot be overridden via env vars):
+Supported live providers (`src/translation-fidelity/providers.mjs` — endpoints and
+pricing table are frozen in code with source/date and cannot be overridden via env):
 
-- `jev` (default): `TYPESAFE_API_KEY`, pinned `jev-ground @ e4c9494`, model `JEV_MODEL` (`jev-*`), requires `JEV_USD_PER_1000_ESTIMATED_TOKENS`
-- `liquid`: `LIQUID_API_KEY_JEVGROUND`, default `d1.3-ultra`, `$0.000042 / 1K` estimated tokens
-- `openai`: `OPENAI_API_KEY_JEVGROUND`, default `gpt-6.1-terra` (also `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-4.1-mini`, `gpt-4o-mini`), `$0.0001 / 1K` estimated tokens, sends `store: false`
-- `gemini`: `GEMINI_API_KEY_JEVGROUND`, default `gemini-2.5-flash` (also `gemini-2.5-flash-lite`, `gemini-2.5-pro`), `$0.0001 / 1K` estimated tokens
+- `liquid` (default): `d1.3-ultra`, `POST https://api.liquid.ai/decisions/v1/systemone`,
+  `$0.042 / 1M` (`$0.000042 / 1K`) estimated tokens, key `LIQUID_API_KEY_JEVGROUND`
+- `gemini`: `gemini-decision-1`, `POST https://generativelanguage.googleapis.com/v1beta/decisions`,
+  `$0.10 / 1M` (`$0.0001 / 1K`) paid list price in estimator even on free tier,
+  key `GEMINI_API_KEY_JEVGROUND` (never reuse `GEMINI_API_KEY_SERMONFEED`)
+- `openai`: `gpt-6-luna`, `POST https://api.openai.com/v1/decisions`,
+  `$0.10 / 1M` (`$0.0001 / 1K`) estimated tokens, key `OPENAI_API_KEY_JEVGROUND`
+- `jev`: TypeSafe `jev-*` models via `JevVerifier`, key `TYPESAFE_API_KEY`,
+  requires `JEV_MODEL` and `JEV_USD_PER_1000_ESTIMATED_TOKENS`
 
-Inject secrets only at runtime (e.g. via `bwa`); never print, commit, or put keys in `.env`
-or shell history. Smoke mode (`npm run fidelity:live-smoke`) enforces hardcoded caps in code:
-max `1` request, `20,000` estimated tokens, `$0.01` estimated USD, and `synthetic_non_gold`
-rights only. Set `THEOVERIFY_LIVE_AUTHORIZATION` per run to the exact value
+Non-secret configuration: `DECISION_PROVIDER`, `DECISION_MODEL`,
+`DECISION_MAX_ESTIMATED_USD`, `DECISION_MAX_ESTIMATED_TOKENS`, and
+`JEV_GROUND_DIR`. Inject secrets at runtime via `bwa` only; never print, commit,
+or put keys in `.env` or shell history. Smoke mode (`npm run fidelity:live-smoke`)
+enforces hardcoded caps in code: `synthetic_non_gold` rights only, `20,000`
+estimated tokens, `$0.01` estimated USD, and bounded requests (2 for hosted
+decisions, 1 for Jev). Set `THEOVERIFY_LIVE_AUTHORIZATION` per run to
 `recipient-retention-spend-reviewed` only after completing those checks.
 
     npm run fidelity:live-smoke -- --live --provider liquid --output reports/private/live-smoke.json

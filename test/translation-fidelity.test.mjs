@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { attestationMessage, humanReviewOverlay, REVIEW_SCHEMA } from '../src/translation-fidelity/human-review.mjs';
 import { digest } from '../src/translation-fidelity/contract.mjs';
@@ -352,4 +352,23 @@ test('hosted decision smoke caps, model allowlist, budget, and fail-closed error
   const errReport=await createReport(one(),{ liveSession:errSession });
   assert.ok(errReport.segments[0].semantic.every(x=>x.execution==='unavailable' && x.verdict===null));
   assert.doesNotMatch(JSON.stringify(errReport),/secret-liquid-key/);
+});
+
+test('live-smoke emits safe static block reason when unauthorized without leaking secrets',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'theoverify-smoke-blocked-'));
+  try {
+    const out=join(dir,'blocked.json');
+    const res=spawnSync(process.execPath,['src/translation-fidelity/live-smoke.mjs','--live','--provider','liquid','--output',out],{
+      env:{ PATH:process.env.PATH, LIQUID_API_KEY_JEVGROUND:'secret-should-not-leak' },
+      encoding:'utf8',
+    });
+    assert.equal(res.status,2);
+    const raw=await readFile(out,'utf8');
+    assert.doesNotMatch(raw,/secret-should-not-leak/);
+    assert.doesNotMatch(res.stderr||'',/secret-should-not-leak/);
+    const parsed=JSON.parse(raw);
+    assert.equal(parsed.status,'BLOCKED');
+    assert.equal(parsed.attempts,0);
+    assert.equal(parsed.reason,'live authorization missing');
+  } finally {await rm(dir,{recursive:true,force:true});}
 });

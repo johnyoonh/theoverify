@@ -6,6 +6,19 @@ import { span, invariant } from './contract.mjs';
 import { parseFlags, writePrivate } from './io.mjs';
 import { PROVIDER_IDS, SMOKE_CAPS } from './providers.mjs';
 
+const SAFE_BLOCK_REASONS = new Set([
+  'live authorization missing',
+  'unsupported provider',
+  'pinned model required',
+  'unlisted provider model',
+  'missing key',
+  'smoke allows synthetic_non_gold only',
+  'smoke requires bounded requests',
+  'missing budget configuration',
+  'pinned clean jev-ground checkout required',
+  'unexpected dependency',
+]);
+
 try {
   const a = parseFlags(process.argv.slice(2), ['--output','--provider','--model'], ['--live']);
   invariant(a['--output'], 'output required');
@@ -18,9 +31,12 @@ try {
       live: a['--live'], provider, model: a['--model'],
       rights: 'synthetic_non_gold', maxRequests, smoke: true,
     });
-  } catch {
+  } catch (err) {
+    const reason = SAFE_BLOCK_REASONS.has(err?.message)
+      ? err.message
+      : 'Missing authorization, budget, key, or pinned dependency.';
     await writePrivate(a['--output'], JSON.stringify({ status: 'BLOCKED', provider, attempts: 0,
-      reason: 'Missing authorization, budget, key, or pinned dependency.' }, null, 2) + '\n');
+      reason }, null, 2) + '\n');
     process.exitCode = 2;
   }
   if (session) {

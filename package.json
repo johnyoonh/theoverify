@@ -19,6 +19,10 @@
     "check:maps": "node src/check-maps.mjs",
     "preview:map": "node scripts/serve-map.mjs",
     "dev": "node scripts/serve-map.mjs",
-    "build:map": "node scripts/build-map.mjs"
+    "build:map": "node scripts/build-map.mjs",
+    "fidelity": "node src/translation-fidelity/cli.mjs",
+    "fidelity:report": "node src/translation-fidelity/report-cli.mjs",
+    "fidelity:demo": "node src/translation-fidelity/demo.mjs",
+    "fidelity:live-smoke": "node src/translation-fidelity/live-smoke.mjs"
   }
 }

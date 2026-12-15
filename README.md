@@ -93,3 +93,7 @@ A JSON preview from a **synthetic** example is also available:
 The source parser intentionally does not authenticate speaker labels, disambiguate every quotation, split complex theology into atomic claims, or derive users' religious identity. Quoted claims and AI-generated replies must not be interpreted as the uploader's beliefs. Input analysis is deliberately local; review privacy and licensing before handling actual third-party transcripts or exposing a remote service.
 
 For the evidence-verified version, see #25. For defensible Nicene/Protestant and safeguarding cautions, see #32–#35 and [Deep research requests](docs/DEEP_RESEARCH_REQUESTS.md). Neither automated theology nor safeguarding conclusions are ready for deployment.
+
+## Translation fidelity bridge (#48–#49)
+
+Run `npm run fidelity:demo -- reports/private/fidelity-demo` (create the parent directory first) to generate a private, portable offline comparison from explicitly non-gold contrastive controls. No provider calls are made. See [the contract and live Jev runbook](docs/TRANSLATION_FIDELITY.md) for the pinned `jev-ground` integration, explicit live authorization, adversarial smoke acceptance criteria, privacy limitations, and SermonFeed handoff. Existing atlas/intake paths are unchanged.

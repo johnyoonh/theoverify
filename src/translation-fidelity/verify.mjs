@@ -2,6 +2,7 @@ import { SCHEMA, METHOD, JEV_REVISION, VERDICTS, hash, digest, isHash, isObject,
   invariant, validateRequest, review, jobsFor, verifierInput } from './contract.mjs';
 import { localChecks } from './local.mjs';
 import { isLiveSession } from './live.mjs';
+import { resolveProviderSpec } from './providers.mjs';
 
 const probability = x => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 1;
 export function normalizeResult(job, result, mode, provenance) {
@@ -17,9 +18,12 @@ export function normalizeResult(job, result, mode, provenance) {
   }
   invariant(result.confidence === undefined || probability(result.confidence), 'invalid confidence');
   if (mode === 'live') {
-    invariant(result.provider === 'jev' && result.cacheHit !== true && result.model === provenance.model &&
+    const spec = resolveProviderSpec(provenance.backend, provenance.model);
+    invariant(result.provider === spec.id && result.cacheHit !== true && result.model === provenance.model &&
       result.rubricFingerprint === provenance.rubric_fingerprint, 'unexpected live provider/model/rubric');
-    invariant(result.probabilities !== undefined && result.confidence !== undefined, 'missing Jev uncertainty');
+    if (spec.requiresProbabilities) {
+      invariant(result.probabilities !== undefined && result.confidence !== undefined, 'missing Jev uncertainty');
+    }
   }
   // A positive/negative answer without linked evidence is not usable. Do not
   // turn a missing attribution or a failed provider call into a verdict.
@@ -33,7 +37,7 @@ export function normalizeResult(job, result, mode, provenance) {
     review: review(), request_hash: digest(input),
     response_hash: digest({ claim: result.claim, verdict: result.verdict,
       probabilities: result.probabilities ?? null, confidence: result.confidence ?? null,
-      evidenceIds: result.evidenceIds, provider: mode === 'live' ? 'jev' : 'fixture',
+      evidenceIds: result.evidenceIds, provider: mode === 'live' ? provenance.backend : 'fixture',
       model: provenance.model, rubric: provenance.rubric_fingerprint }) };
 }
 const unavailable = (job, reason) => ({ ...job, execution: 'unavailable', verdict: null,
@@ -64,11 +68,12 @@ export function fixtureProvenance() {
   return { backend: 'offline_fixture', model: null, model_fingerprint: null,
     rubric_fingerprint: null, checkpoint_fingerprint: null, dependency_revision: null };
 }
-export const liveProvenance = ({ model, rubricFingerprint, buildFingerprint }) => {
-  invariant(typeof model === 'string' && /^jev-\d+(?:\.\d+)+$/.test(model) &&
-    isHash(rubricFingerprint) && isHash(buildFingerprint), 'explicit pinned model and fingerprints required');
-  return { backend: 'jev', model, model_fingerprint: hash(model),
-    rubric_fingerprint: rubricFingerprint, checkpoint_fingerprint: buildFingerprint, dependency_revision: JEV_REVISION };
+export const liveProvenance = ({ backend = 'jev', model, rubricFingerprint, buildFingerprint }) => {
+  const spec = resolveProviderSpec(backend, model);
+  invariant(isHash(rubricFingerprint) && isHash(buildFingerprint), 'explicit pinned model and fingerprints required');
+  return { backend: spec.id, model, model_fingerprint: hash(model),
+    rubric_fingerprint: rubricFingerprint, checkpoint_fingerprint: buildFingerprint,
+    dependency_revision: spec.id === 'jev' ? JEV_REVISION : null };
 };
 
 export async function createReport(request, { fixtureVerifier, liveSession, blocked = false,

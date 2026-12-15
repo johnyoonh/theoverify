@@ -1,17 +1,24 @@
-// One real SDK attempt, shared evidence, two contrastive original claims.
+// One real SDK/API attempt, shared evidence, two contrastive original claims.
 // No mock path; no automatic retries. Run only with separate live authorization.
 import { createLiveSession } from './live.mjs';
 import { verifyJobs } from './verify.mjs';
 import { span, invariant } from './contract.mjs';
 import { parseFlags, writePrivate } from './io.mjs';
+import { PROVIDER_IDS } from './providers.mjs';
 
 try {
-  const a = parseFlags(process.argv.slice(2), ['--output'], ['--live']);
+  const a = parseFlags(process.argv.slice(2), ['--output','--provider','--model'], ['--live']);
   invariant(a['--output'], 'output required');
+  const provider = a['--provider'] ?? 'jev';
+  invariant(PROVIDER_IDS.includes(provider), 'unsupported provider');
   let session;
-  try { session = await createLiveSession({ live: a['--live'], rights: 'synthetic_non_gold', maxRequests: 1 }); }
-  catch {
-    await writePrivate(a['--output'], JSON.stringify({ status: 'BLOCKED', attempts: 0,
+  try {
+    session = await createLiveSession({
+      live: a['--live'], provider, model: a['--model'],
+      rights: 'synthetic_non_gold', maxRequests: 1, smoke: true,
+    });
+  } catch {
+    await writePrivate(a['--output'], JSON.stringify({ status: 'BLOCKED', provider, attempts: 0,
       reason: 'Missing authorization, budget, key, or pinned dependency.' }, null, 2) + '\n');
     process.exitCode = 2;
   }

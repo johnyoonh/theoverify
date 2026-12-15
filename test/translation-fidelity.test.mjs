@@ -11,6 +11,7 @@ import { demoRequest, fixtureVerifier } from '../src/translation-fidelity/fixtur
 import { validateRequest, textHashes, span, jobsFor, hash } from '../src/translation-fidelity/contract.mjs';
 import { createReport, verifyJobs, fixtureProvenance, liveProvenance, normalizeResult } from '../src/translation-fidelity/verify.mjs';
 import { createLiveSession } from '../src/translation-fidelity/live.mjs';
+import { PROVIDERS, SMOKE_CAPS, CallBudget, createJsonChatVerifier } from '../src/translation-fidelity/providers.mjs';
 import { validateReport, portableHtml } from '../src/translation-fidelity/report.mjs';
 
 const one = () => { const r=demoRequest(); r.segments=r.segments.slice(0,1); return r; };
@@ -185,4 +186,116 @@ test('signed review overlay: two distinct trusted human roles, bound to report; 
   assert.throws(()=>portableHtml(r,{trust,attestations:forged}));
   const duplicate=structuredClone(trust);duplicate.reviewers[1].public_key_pem=duplicate.reviewers[0].public_key_pem;
   assert.throws(()=>portableHtml(r,{trust:duplicate,attestations}));
+});
+
+test('provider registry, code-defined pricing, and smoke caps are frozen',()=>{
+  assert.ok(Object.isFrozen(PROVIDERS));
+  assert.ok(Object.isFrozen(SMOKE_CAPS));
+  assert.equal(SMOKE_CAPS.maxRequests,1);
+  assert.equal(SMOKE_CAPS.maxEstimatedTokens,20_000);
+  assert.equal(SMOKE_CAPS.maxEstimatedCostUsd,0.01);
+  assert.deepEqual(SMOKE_CAPS.allowedRights,['synthetic_non_gold']);
+  assert.equal(PROVIDERS.jev.apiKeyEnv,'TYPESAFE_API_KEY');
+  assert.equal(PROVIDERS.liquid.apiKeyEnv,'LIQUID_API_KEY_JEVGROUND');
+  assert.equal(PROVIDERS.liquid.defaultModel,'d1.3-ultra');
+  assert.equal(PROVIDERS.liquid.usdPer1000EstimatedTokens,0.000042);
+  assert.equal(PROVIDERS.openai.apiKeyEnv,'OPENAI_API_KEY_JEVGROUND');
+  assert.equal(PROVIDERS.openai.usdPer1000EstimatedTokens,0.0001);
+  assert.equal(PROVIDERS.gemini.apiKeyEnv,'GEMINI_API_KEY_JEVGROUND');
+  assert.equal(PROVIDERS.gemini.usdPer1000EstimatedTokens,0.0001);
+  assert.throws(()=>{ SMOKE_CAPS.maxEstimatedCostUsd=99; });
+  assert.throws(()=>{ PROVIDERS.liquid.usdPer1000EstimatedTokens=0; });
+});
+
+test('multi-provider live sessions run offline via mocked fetch, validate report, and render HTML',async()=>{
+  const baseEnv={ THEOVERIFY_LIVE_AUTHORIZATION:'recipient-retention-spend-reviewed' };
+  for (const [provider, envKey, expectedModel] of [
+    ['liquid','LIQUID_API_KEY_JEVGROUND','d1.3-ultra'],
+    ['openai','OPENAI_API_KEY_JEVGROUND','gpt-6.1-terra'],
+    ['gemini','GEMINI_API_KEY_JEVGROUND','gemini-2.5-flash'],
+  ]) {
+    const requests=[];
+    const fetchImpl=async (url, init)=>{
+      requests.push({ url, headers:init.headers, body:JSON.parse(init.body) });
+      const userPayload=JSON.parse(JSON.parse(init.body).messages[1].content);
+      const results=userPayload.items.map(item=>({
+        claim:item.claim,
+        verdict:item.claim.includes('not condemn')?'supported':'contradicted',
+        evidenceIds:['e0'],
+      }));
+      return { ok:true, async json(){ return { choices:[{ message:{ content:JSON.stringify({ results }) } }] }; } };
+    };
+    const env={ ...baseEnv, [envKey]:'secret-test-key' };
+    const session=await createLiveSession({
+      env, provider, live:true, rights:'synthetic_non_gold', maxRequests:1, smoke:true, fetchImpl,
+    });
+    assert.equal(session.provenance.backend, provider);
+    assert.equal(session.provenance.model, expectedModel);
+    assert.equal(session.provenance.dependency_revision, null);
+
+    const req=demoRequest();
+    req.segments=req.segments.slice(0,2);
+    // Single-direction batch for segment 0 only to keep total requests within smoke maxRequests=1
+    const jobs=jobsFor(req.segments[1]).filter(j=>j.direction==='back_to_source');
+    const results=await verifyJobs(jobs, session.verifier, 'live', session.provenance, session);
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].url, PROVIDERS[provider].endpoint);
+    assert.equal(requests[0].headers.Authorization, 'Bearer secret-test-key');
+    assert.equal(requests[0].body.store, provider==='openai'?false:undefined);
+    assert.equal(session.budget.snapshot.requestsReserved,1);
+    assert.equal(results[0].execution,'live');
+    assert.equal(results[0].verdict,'contradicted');
+
+    // Also verify full report + portableHtml for single-direction-free segment via createReport (non-smoke 2 attempts)
+    const twoReqSession=await createLiveSession({
+      env:{ ...env, JEV_MAX_ESTIMATED_USD:'0.05', JEV_MAX_ESTIMATED_TOKENS:'20000' },
+      provider, live:true, rights:'synthetic_non_gold', maxRequests:2, fetchImpl,
+    });
+    const oneSeg=one();
+    const report=await createReport(oneSeg,{ liveSession:twoReqSession });
+    assert.equal(report.semantic_mode,'live');
+    assert.equal(report.provenance.backend,provider);
+    assert.equal(report.execution.attempts,2);
+    assert.doesNotThrow(()=>validateReport(JSON.parse(JSON.stringify(report))));
+    const html=portableHtml(report);
+    assert.ok(html.includes('"backend":"'+provider+'"'));
+    assert.ok(html.includes('Recorded live '));
+    assert.doesNotMatch(html,/secret-test-key/);
+  }
+});
+
+test('multi-provider smoke caps, model allowlist, budget, and fail-closed errors',async()=>{
+  const env={
+    THEOVERIFY_LIVE_AUTHORIZATION:'recipient-retention-spend-reviewed',
+    LIQUID_API_KEY_JEVGROUND:'secret-liquid-key',
+    OPENAI_API_KEY_JEVGROUND:'secret-openai-key',
+  };
+  await assert.rejects(createLiveSession({ env, provider:'liquid', live:true, rights:'original_cleared', maxRequests:1, smoke:true }));
+  await assert.rejects(createLiveSession({ env, provider:'liquid', live:true, rights:'synthetic_non_gold', maxRequests:2, smoke:true }));
+  await assert.rejects(createLiveSession({ env, provider:'liquid', model:'unpinned-model', live:true, rights:'synthetic_non_gold', maxRequests:1, smoke:true }));
+  await assert.rejects(createLiveSession({ env:{ ...env, LIQUID_API_KEY_JEVGROUND:'' }, provider:'liquid', live:true, rights:'synthetic_non_gold', maxRequests:1, smoke:true }));
+  await assert.rejects(createLiveSession({ env:{ LIQUID_API_KEY_JEVGROUND:'k' }, provider:'liquid', live:true, rights:'synthetic_non_gold', maxRequests:1, smoke:true }));
+
+  const budget=new CallBudget({ maxRequests:1, maxEstimatedCostUsd:0.01, maxEstimatedTokens:20_000 });
+  assert.throws(()=>budget.reserve({ estimatedTokens:20_001, estimatedCostUsd:0.001 }));
+  assert.throws(()=>budget.reserve({ estimatedTokens:100, estimatedCostUsd:0.011 }));
+  assert.equal(budget.snapshot.requestsReserved,0);
+
+  const job=jobsFor(one().segments[0])[0];
+  const badJsonVerifier=createJsonChatVerifier({
+    provider:'openai', model:'gpt-6.1-terra', apiKey:'secret-openai-key',
+    fetchImpl:async ()=>({ ok:true, async json(){ return { choices:[{ message:{ content:'not-json' } }] }; } }),
+  });
+  const [f1]=await verifyJobs([job], badJsonVerifier, 'offline_fixture', fixtureProvenance());
+  assert.equal(f1.execution,'unavailable');
+  assert.equal(f1.verdict,null);
+
+  const httpErrorVerifier=createJsonChatVerifier({
+    provider:'openai', model:'gpt-6.1-terra', apiKey:'secret-openai-key',
+    fetchImpl:async ()=>{ throw new Error('Bearer secret-openai-key failed'); },
+  });
+  const [f2]=await verifyJobs([job], httpErrorVerifier, 'offline_fixture', fixtureProvenance());
+  assert.equal(f2.execution,'unavailable');
+  assert.equal(f2.verdict,null);
+  assert.doesNotMatch(JSON.stringify(f2),/secret-openai-key/);
 });

@@ -21,8 +21,9 @@ export function validateReport(r) {
   const mode = r.semantic_mode;
   if (mode === 'live') {
     const p = r.provenance;
-    fail(isObject(p) && equal(p, liveProvenance({model:p.model, rubricFingerprint:p.rubric_fingerprint,
-      buildFingerprint:p.checkpoint_fingerprint})) && p.dependency_revision === JEV_REVISION);
+    fail(isObject(p) && equal(p, liveProvenance({backend:p.backend, model:p.model,
+      rubricFingerprint:p.rubric_fingerprint, buildFingerprint:p.checkpoint_fingerprint})) &&
+      p.dependency_revision === (p.backend === 'jev' ? JEV_REVISION : null));
   } else fail(equal(r.provenance, mode === 'offline_fixture' ? fixtureProvenance() : null));
   fail(keys(r.execution,['attempts','latency_ms','actual_cost_usd']) &&
     Number.isSafeInteger(r.execution.attempts) && r.execution.attempts >= 0 && r.execution.attempts <= 60 &&
@@ -56,7 +57,7 @@ export function validateReport(r) {
         const result = { claim: job.claim.text, verdict: finding.verdict,
           evidenceIds: finding.attributed_evidence.map(e=>e.id),
           probabilities: finding.probabilities ?? undefined, confidence: finding.confidence ?? undefined,
-          provider: mode === 'live' ? 'jev' : 'fixture',
+          provider: mode === 'live' ? r.provenance.backend : 'fixture',
           model: r.provenance.model, rubricFingerprint: r.provenance.rubric_fingerprint };
         fail(equal(finding,normalizeResult(job,result,mode,r.provenance)));
       }
@@ -138,7 +139,7 @@ function render() {
     if(!row.semantic.length) element('p',row.local.abstention?'Abstained — no semantic verification':'Not requested — no semantic verification',right);
     for(const f of row.semantic) {
       const box=element('div',undefined,right,'finding');
-      const execution=f.execution==='live'?'Recorded live Jev':f.execution==='offline_fixture'?'Offline fixture (mock)':'Unavailable — no semantic verdict';
+      const execution=f.execution==='live'?'Recorded live '+(data.provenance?.backend==='jev'?'Jev':(data.provenance?.backend??'provider')):f.execution==='offline_fixture'?'Offline fixture (mock)':'Unavailable — no semantic verdict';
       element('strong',f.direction+' · '+execution,box);
       const verdict=f.verdict===null?'Not evaluated':f.verdict[0].toUpperCase()+f.verdict.slice(1);
       element('p',verdict,box,'verdict '+(f.verdict??'unavailable'));

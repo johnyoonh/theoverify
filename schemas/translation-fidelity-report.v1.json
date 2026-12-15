@@ -83,6 +83,9 @@
             "backend": {
               "enum": [
                 "jev",
+                "liquid",
+                "openai",
+                "gemini",
                 "offline_fixture"
               ]
             },

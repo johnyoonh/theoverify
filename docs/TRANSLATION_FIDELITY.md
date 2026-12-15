@@ -153,20 +153,28 @@ The provider's beforeRequest hook reserves each actual request, including
 chunking. SDK retries are disabled upstream. No retries/fallback here.
 The deadline gates new requests, not a guaranteed cancellation of in-flight IO.
 
-Before a live run: explicitly confirm data egress to TypeSafe, its current
-retention policy, your right to send the exact minimum English excerpts, account
-available pinned model, price estimate, and actual account-side spend cap.
-Never send private media, personal identifiers, target text, raw IDs, or unrelated
-context. Authorization covers both directions when using the CLI. Set
-TYPESAFE_API_KEY securely in your shell/session (never put it in history, args,
-Git, or reports). Set JEV_MODEL to the exact available model version, e.g.
-jev-1.13.0 if still available. Set JEV_MAX_ESTIMATED_USD,
-JEV_USD_PER_1000_ESTIMATED_TOKENS, JEV_MAX_ESTIMATED_TOKENS to your reviewed
-positive limits/estimate. Estimates include an output allowance but are not
-provider billing caps. Set THEOVERIFY_LIVE_AUTHORIZATION to the exact value
-recipient-retention-spend-reviewed only after completing those steps.
+Before a live run: explicitly confirm data egress to the selected provider, its current
+retention policy (Liquid AI is Zero Data Retention; TypeSafe, OpenAI `store:false`, and
+Gemini free vs paid tiers have distinct retention rules), your right to send the exact
+minimum English excerpts, account available pinned model, price estimate, and actual
+account-side spend cap. Never send private media, personal identifiers, target text, raw
+IDs, or unrelated context. Authorization covers both directions when using the CLI.
 
-    npm run fidelity:live-smoke -- --live --output reports/private/live-smoke.json
+Supported live providers (`src/translation-fidelity/providers.mjs` — endpoints and pricing
+table are frozen in code with source/date and cannot be overridden via env vars):
+
+- `jev` (default): `TYPESAFE_API_KEY`, pinned `jev-ground @ e4c9494`, model `JEV_MODEL` (`jev-*`), requires `JEV_USD_PER_1000_ESTIMATED_TOKENS`
+- `liquid`: `LIQUID_API_KEY_JEVGROUND`, default `d1.3-ultra`, `$0.000042 / 1K` estimated tokens
+- `openai`: `OPENAI_API_KEY_JEVGROUND`, default `gpt-6.1-terra` (also `gpt-6.2-sol`, `gpt-6.2-astra`, `gpt-4.1-mini`, `gpt-4o-mini`), `$0.0001 / 1K` estimated tokens, sends `store: false`
+- `gemini`: `GEMINI_API_KEY_JEVGROUND`, default `gemini-2.5-flash` (also `gemini-2.5-flash-lite`, `gemini-2.5-pro`), `$0.0001 / 1K` estimated tokens
+
+Inject secrets only at runtime (e.g. via `bwa`); never print, commit, or put keys in `.env`
+or shell history. Smoke mode (`npm run fidelity:live-smoke`) enforces hardcoded caps in code:
+max `1` request, `20,000` estimated tokens, `$0.01` estimated USD, and `synthetic_non_gold`
+rights only. Set `THEOVERIFY_LIVE_AUTHORIZATION` per run to the exact value
+`recipient-retention-spend-reviewed` only after completing those checks.
+
+    npm run fidelity:live-smoke -- --live --provider liquid --output reports/private/live-smoke.json
 
 One actual provider attempt, two contrastive claims with identical evidence
 batched via JevVerifier. Acceptance: original supported, flipped negation
